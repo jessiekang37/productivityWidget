@@ -1,0 +1,11 @@
+# macOS metadata
+.DS_Store
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+
+# Xcode-generated files
+DerivedData/
+*.xcuserstate
+xcuserdata/

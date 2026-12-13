@@ -1,0 +1,278 @@
+Your learning goal changes the recommendation in a useful way: build the production app primarily in native Swift, while using the Python implementation as a working specification and regression reference. This gives you practical experience with SwiftUI, AppKit, concurrency, networking, authentication, persistence, testing, and packaging without risking the original project.
+
+No files were changed during this audit.
+
+## 1. Current codebase
+
+The repository is already on the separate `macos-native` branch, based directly on `main`. The working tree is clean.
+
+The application currently follows a loose MVC structure:
+
+```text
+CMU Graphics event loop
+        ↓
+main copy.py
+  ├─ Task model and application state
+  ├─ drawing/layout
+  ├─ mouse interaction
+  ├─ Notion orchestration
+  └─ Calendar orchestration
+        ↓
+  ┌───────────────────────┐
+  │                       │
+Notion service       Google Calendar service
+urllib REST          Google client libraries
+```
+
+### Preserved functionality verified
+
+The code implements:
+
+- Current-week lookup using the Notion `Week Start` property.
+- Pagination through Notion data sources and block children.
+- Selection of tasks under today’s weekday paragraph.
+- Recursive nested to-do retrieval and indentation.
+- Two-way checkbox synchronization.
+- Local state changes only after a successful Notion update.
+- Long-title wrapping, variable row heights, and task paging.
+- Completion count and progress.
+- Google OAuth token loading, refreshing, and interactive sign-in.
+- Retrieval of the next event, including all-day event formatting.
+- Expanded and collapsed views.
+- Manual refresh and several error states.
+
+### Important repository issue
+
+All Python files currently contain ` copy` in their filenames, but imports expect names such as `notion_service.py`, and the README says to run `python3 main.py`.
+
+Therefore, the checked-in repository is not runnable through its documented command without normalizing or copying those filenames. The Python syntax itself is valid, and the required Python packages are installed locally.
+
+## 2. Reuse, refactor, and replacement map
+
+| Existing component | Recommendation |
+|---|---|
+| [`Task` model](</Users/jessiekang/Desktop/desktop-productivity-widget/main copy.py:30>) | Recreate as a Swift value type such as `TaskItem`. Preserve title, completion state, block ID, and nesting level. |
+| [`formatCalendarEventTime`](</Users/jessiekang/Desktop/desktop-productivity-widget/main copy.py:44>) | Port behavior, but use Swift `Date`, `ISO8601DateFormatter`, and `Date.FormatStyle`. |
+| [`loadTasksFromNotion`](</Users/jessiekang/Desktop/desktop-productivity-widget/main copy.py:122>) | Split into a Notion service and application-state refresh method. It currently mixes configuration, networking, error handling, and UI state. |
+| [`loadEventFromGoogleCalendar`](</Users/jessiekang/Desktop/desktop-productivity-widget/main copy.py:162>) | Split into authentication, Calendar API service, and application state. |
+| Drawing functions beginning at [`drawRoundedFill`](</Users/jessiekang/Desktop/desktop-productivity-widget/main copy.py:230>) | Replace with SwiftUI views and native layout. Do not translate the pixel-by-pixel drawing code. |
+| [`wrapTaskTitle`](</Users/jessiekang/Desktop/desktop-productivity-widget/main copy.py:328>) | Replace with native SwiftUI text wrapping. |
+| [`getTaskPages`](</Users/jessiekang/Desktop/desktop-productivity-widget/main copy.py:380>) | Replace with `ScrollView`/`LazyVStack`. Preserve ordering and indentation, not manual coordinates. |
+| [`twoWayUpdate`](</Users/jessiekang/Desktop/desktop-productivity-widget/main copy.py:644>) | Preserve its “server succeeds before local completion changes” behavior. Add an in-progress state to prevent duplicate clicks. |
+| [`queryDataSource`](</Users/jessiekang/Desktop/desktop-productivity-widget/notion_service copy.py:11>) | Port its pagination behavior to a native Swift Notion client. |
+| [`collectToDoAndChildren`](</Users/jessiekang/Desktop/desktop-productivity-widget/notion_service copy.py:106>) | Port the recursive behavior and test it with saved JSON fixtures. |
+| [`getToDosForDay`](</Users/jessiekang/Desktop/desktop-productivity-widget/notion_service copy.py:201>) | Port as a pure parser function, separately testable without network access. |
+| [`getGoogleCredentials`](</Users/jessiekang/Desktop/desktop-productivity-widget/google_calendar_service copy.py:18>) | Initially preserve as the behavioral reference; replace with native Google Sign-In and Keychain-backed credentials. |
+| [`loadNextCalendarEvent`](</Users/jessiekang/Desktop/desktop-productivity-widget/google_calendar_service copy.py:46>) | Port the query directly to the Calendar REST API. |
+| Existing “test” scripts | Retain as exploratory integration tools, but replace duplicated production logic with XCTest/Swift Testing and JSON fixtures. |
+
+The current test files are live scripts rather than automated regression tests. In particular, `notion_test copy.py` contains an older implementation that does not include the production pagination and nested-task behavior.
+
+## 3. macOS approach comparison
+
+| Approach | Strengths | Weaknesses | Fit |
+|---|---|---|---|
+| SwiftUI + AppKit + native Swift services | Best native behavior, smallest distributable, straightforward signing, strong portfolio value, maximum Apple-platform learning | Requires porting roughly 350 lines of integration code; OAuth is the most involved part | **Recommended** |
+| SwiftUI + AppKit + bundled Python helper | Reuses Python services quickly; native UI and window | Must bundle/sign a Python runtime and dependencies, define IPC, supervise the process, and manage two error models | Useful only as a temporary bridge |
+| PySide6 | Quickest Python-only migration; reasonably capable windows | Large bundle, less native appearance and behavior, limited Swift/AppKit learning | Good for speed, not for this goal |
+| PyObjC | Direct AppKit access while keeping Python | More difficult bindings and debugging; Python packaging remains; little Swift experience | Poor fit |
+| WidgetKit | Native and lightweight | System-controlled lifecycle and interaction model conflict with a persistent draggable floating panel | Not appropriate |
+
+If a temporary Python bridge becomes necessary, the least complex IPC mechanism is a bundled command-line helper launched with `Process`, exchanging one JSON request and response through standard input/output. A localhost HTTP server, persistent socket, or XPC layer would add complexity without benefiting this small application.
+
+## 4. Recommended architecture
+
+### Production direction
+
+Use:
+
+- SwiftUI for content, controls, scrolling, state-driven rendering, and settings.
+- AppKit for a custom `NSPanel`, window level, non-activating behavior, dragging, and frame restoration.
+- Native Swift services for Notion and Google Calendar.
+- `URLSession` with `async/await` for networking; Apple’s networking API supports asynchronous data requests directly. [Apple URLSession documentation](https://developer.apple.com/documentation/foundation/urlsession)
+- Google’s official Sign-In Swift package through Swift Package Manager, followed by direct Calendar REST requests. Google officially supports the package on macOS. [Google Sign-In for iOS and macOS](https://developers.google.com/identity/sign-in/ios/start-integrating)
+- Keychain for Notion and Google tokens, because it provides encrypted storage for small secrets. [Apple Keychain documentation](https://developer.apple.com/documentation/security/keychain-services)
+- `UserDefaults`/`@AppStorage` for non-sensitive preferences such as pin state, refresh interval, collapse state, and window frame.
+- `SMAppService` for the optional launch-at-login feature on macOS 13 and later. [Apple SMAppService documentation](https://developer.apple.com/documentation/ServiceManagement/SMAppService)
+- A SwiftUI `MenuBarExtra` for show/hide, pin, refresh, settings, and quit controls. [Apple MenuBarExtra documentation](https://developer.apple.com/documentation/swiftui/menubarextra)
+
+An `NSPanel` with the `nonactivatingPanel` style is the appropriate basis for avoiding unnecessary application activation. Apple describes it as a panel that does not activate its owning app. [Apple NSPanel documentation](https://developer.apple.com/documentation/appkit/nswindow/stylemask-swift.struct/nonactivatingpanel)
+
+### Internal separation
+
+```text
+SwiftUI views
+    ↓ user actions / rendered state
+AppStore (@MainActor)
+    ↓ service protocols
+NotionService       CalendarService
+    ↓                    ↓
+URLSession           Google Sign-In + URLSession
+    ↓                    ↓
+Notion API           Google Calendar API
+```
+
+The application store should own:
+
+- Tasks and next-event state.
+- Loading and per-service error states.
+- Refresh coordination.
+- Checkbox-update coordination.
+- Dependencies expressed through service protocols.
+
+This allows mock services in previews and tests without contacting personal accounts.
+
+### Why fully native instead of shipping Python
+
+The Python backend is small and mostly HTTP request/parsing logic. Keeping it would avoid porting some code, but it would introduce a Python runtime, Google Python dependencies, IPC, process supervision, and additional signing/package concerns.
+
+Porting the behavior to Swift is less total complexity for the finished application—and directly supports your goal of learning reusable Apple-development skills.
+
+## 5. Proposed directory structure
+
+The original Python files should remain untouched initially.
+
+```text
+desktop-productivity-widget/
+├── main copy.py
+├── notion_service copy.py
+├── google_calendar_service copy.py
+├── notion_test copy.py
+├── google_calendar_test copy.py
+│
+├── macOS/
+│   ├── ProductivityWidget.xcodeproj
+│   ├── ProductivityWidget/
+│   │   ├── App/
+│   │   │   ├── ProductivityWidgetApp.swift
+│   │   │   └── AppDelegate.swift
+│   │   ├── Models/
+│   │   │   ├── TaskItem.swift
+│   │   │   └── CalendarEvent.swift
+│   │   ├── State/
+│   │   │   └── AppStore.swift
+│   │   ├── Views/
+│   │   │   ├── WidgetView.swift
+│   │   │   ├── TaskListView.swift
+│   │   │   ├── CalendarEventView.swift
+│   │   │   └── SettingsView.swift
+│   │   ├── Windowing/
+│   │   │   └── WidgetPanelController.swift
+│   │   ├── Services/
+│   │   │   ├── Notion/
+│   │   │   ├── GoogleCalendar/
+│   │   │   └── ServiceProtocols.swift
+│   │   ├── Authentication/
+│   │   │   └── CredentialStore.swift
+│   │   └── Persistence/
+│   │       └── WidgetPreferences.swift
+│   ├── ProductivityWidgetTests/
+│   │   ├── Fixtures/
+│   │   ├── NotionParsingTests.swift
+│   │   ├── CalendarParsingTests.swift
+│   │   └── AppStoreTests.swift
+│   └── ProductivityWidgetUITests/
+│
+└── docs/
+    ├── architecture.md
+    └── swift-learning-notes.md
+```
+
+## 6. Tools and dependencies
+
+Required:
+
+- Full Xcode installation.
+- Swift and SwiftUI.
+- AppKit, Foundation, Security, and ServiceManagement frameworks.
+- Swift Package Manager.
+- Google Sign-In Swift package.
+- A development signing identity for reliable Keychain and OAuth behavior.
+- XCTest or Swift Testing and XCUITest.
+- Existing Notion integration and Google Cloud configuration.
+
+Current machine status:
+
+- Swift 6.3.3 command-line tools are available.
+- Python 3.13.15 and current Python dependencies are installed.
+- Full Xcode is **not currently installed or selected**; `xcodebuild` reports only Command Line Tools. Full Xcode is necessary before starting the macOS target.
+
+No third-party Notion package is needed. Its REST API can be called directly with `URLSession`.
+
+## 7. Phased plan and learning checkpoints
+
+1. **Repository stabilization**
+
+   Preserve the original project, correct the filename/import mismatch in a separate runnable legacy location, add appropriate ignores, and record a known-working behavior checklist.
+
+   Learning checkpoint: Git branches, project boundaries, and regression baselines.
+
+2. **Native mock window**
+
+   Create the Xcode project, Swift models, mock data, and SwiftUI task/event views.
+
+   Verify resizing, wrapping, scrolling, nesting, checkboxes, previews, and light/dark appearance.
+
+   Learning checkpoint: Swift structs, optionals, protocols, SwiftUI composition, bindings, and state.
+
+3. **AppKit window shell**
+
+   Host the SwiftUI interface in a borderless `NSPanel`; add dragging, pin/unpin, show/hide, focus behavior, and frame persistence.
+
+   Verify that the widget can remain floating without stealing focus unnecessarily.
+
+   Learning checkpoint: SwiftUI versus AppKit responsibilities, application lifecycle, delegates, and window levels.
+
+4. **State and asynchronous architecture**
+
+   Add the application store, mock service protocols, loading/error states, refresh coordination, and cancellation.
+
+   Verify that slow mock requests never freeze the interface.
+
+   Learning checkpoint: `async/await`, `Task`, actors/main-thread isolation, dependency injection, and error enums.
+
+5. **Native Notion integration**
+
+   Port pagination, weekly-page selection, daily parsing, recursion, and checkbox updates. Store the token in Keychain.
+
+   Compare native results against the Python application using the same Notion page. Test parsing with sanitized JSON fixtures.
+
+   Learning checkpoint: `Codable`, `URLRequest`, HTTP status handling, recursion, and testable parsing.
+
+6. **Native Google Calendar integration**
+
+   Add Google Sign-In, request the existing read-only Calendar scope, restore sessions, and call the Calendar REST endpoint. The Calendar API supports direct REST requests and the same `primary`, `timeMin`, `singleEvents`, and `orderBy` behavior used now. [Google Calendar events API](https://developers.google.com/workspace/calendar/api/v3/reference/events/list)
+
+   Verify timed events, all-day events, empty calendars, expired credentials, and sign-out/sign-in.
+
+   Learning checkpoint: OAuth, scopes, Keychain, URL callbacks, date/time zones, and third-party Swift packages.
+
+7. **macOS integration**
+
+   Add `MenuBarExtra`, automatic refresh, settings, launch at login, and improved recovery messages.
+
+   Verify relaunch position, pinned state, offline behavior, multiple displays, and sleep/wake refresh.
+
+8. **Packaging**
+
+   Create Release builds, app icon, signing configuration, hardened runtime, archive, and—if distributing outside your own Mac—notarization.
+
+   Run a clean-machine test where terminal environment variables are absent.
+
+   Learning checkpoint: app bundles, entitlements, code signing, archives, and notarization.
+
+Each phase should end with a short Swift/Python concept mapping—for example, Python `dict` versus Swift `Codable`, CMU Graphics callbacks versus SwiftUI state updates, and Python exceptions versus Swift typed errors.
+
+## 8. Main technical risks
+
+- **Authentication:** Finder-launched apps will not reliably receive shell environment variables. Secrets should move into Keychain and non-secret identifiers into app settings. The existing Google token is stored as a plaintext JSON file; migrating it will require a deliberate one-time authentication transition.
+- **Google project configuration:** Google’s native macOS Sign-In setup uses different application configuration from the current Python desktop flow. The existing Python credentials should remain available until native sign-in is proven.
+- **Window focus:** A permanently non-activating panel must still permit checkbox and scrolling interaction. Keyboard-based settings or authentication may require temporarily activating the app or opening a conventional settings window.
+- **Network concurrency:** Startup, refresh, and checkbox operations are synchronous today. Native requests must run asynchronously, while visible state updates remain on the main actor.
+- **Partial failures:** Notion and Calendar should fail independently. A Calendar error should not hide valid tasks, and vice versa.
+- **Notion schema assumptions:** The parser depends on an exact `Week Start` property and weekday names stored in paragraph blocks. These assumptions should be documented and produce actionable errors.
+- **Time zones:** Calendar values may contain offsets, UTC, or date-only values. Swift parsing and formatting must use the event/user time zone deliberately.
+- **Packaging:** Bundling Python would substantially complicate signing and notarization. A native release avoids that runtime payload.
+- **Distribution:** Local development builds are straightforward; sharing a polished app outside your Mac introduces Developer ID signing and notarization requirements.
+
+The architecture approval decision I recommend is: **SwiftUI interface + AppKit `NSPanel` + fully native Swift services, with the original Python project preserved as the behavioral reference and fallback until feature parity is verified.**
