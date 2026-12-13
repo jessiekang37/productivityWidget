@@ -1,0 +1,346 @@
+Prompt to Codex:
+
+For our session today. I'd like to do the following:
+
+- Scrollable to view tasks if there are more than what’s displayed!
+- Be able to handle indentation of tasks in notion (currently, they don't show up as tasks)
+- Figure out what refresh button does
+- two-way update where if I update in the widget, the notion also updates
+
+Walk me through each task by giving me the intuition/steps first, then code if i'm stuck. Wait for my approval before modifying files.
+
+Do not commit or push to GitHub.
+
+
+Response:
+All four features are feasible using your current MVC structure. I recommend building them in this order because indentation and two-way updates both require additional Notion metadata:
+
+```text
+1. Nested/indented tasks and block IDs
+2. Task scrolling
+3. Refresh behavior
+4. Two-way checkbox updates
+```
+
+No files were modified.
+
+## 1. Scrolling through additional tasks
+
+Your current `getTaskLayout`:
+
+- Starts from the first task.
+- Stops after `MAX_VISIBLE_TASKS`.
+- Stops when the next row would pass `TASK_AREA_BOTTOM`.
+
+Because wrapped titles have different heights, the number of visible tasks cannot reliably be fixed at five.
+
+### Recommended interface
+
+Your installed CMU Graphics environment does not expose a mouse-wheel event I would rely on. Use:
+
+- A visible up arrow
+- A visible down arrow
+- Optionally, keyboard Up and Down as alternatives
+
+This matches the paging idea you considered earlier and stays within familiar 15-112 concepts.
+
+### Model state
+
+Add:
+
+```text
+app.taskScrollIndex
+```
+
+It records the index of the first task currently visible:
+
+```text
+0 → begin with the first task
+1 → begin with the second task
+2 → begin with the third task
+```
+
+### Layout changes
+
+`getTaskLayout` would:
+
+1. Get the ordered tasks.
+2. Begin at `app.taskScrollIndex`.
+3. Continue adding rows until the vertical task area is full.
+4. Return layout information for only those visible tasks.
+
+The View would draw:
+
+- An up arrow when `taskScrollIndex > 0`.
+- A down arrow when more tasks remain below.
+- No `...` indicator once the arrows communicate that more tasks exist.
+
+The Controller would:
+
+- Decrease the index when Up is clicked.
+- Increase the index when Down is clicked.
+- Continue using the same layout information for checkbox hit detection.
+
+Each arrow click can scroll by one task. That is simpler than calculating complete pages when task heights vary.
+
+Reset or clamp the scroll index whenever:
+
+- Tasks are refreshed.
+- The number of tasks changes.
+- A completed task changes position.
+
+## 2. Indented Notion tasks
+
+Indented Notion tasks do not appear because `retrieveBlockChildren(pageId)` retrieves only the page’s direct children. An indented task is a child of another block.
+
+Notion marks blocks that contain nested content with:
+
+```python
+'has_children': True
+```
+
+Each block also has its own ID. We can pass that ID back into the existing paginated `retrieveBlockChildren` function to retrieve its nested children. [Notion block-object documentation](https://developers.notion.com/reference/block)
+
+### Retrieval flow
+
+Conceptually:
+
+```text
+weekly page
+├── Monday paragraph
+├── Parent task, depth 0
+│   ├── Child task, depth 1
+│   └── Child task, depth 1
+└── Another task, depth 0
+```
+
+We would use a helper that:
+
+1. Processes a parent task.
+2. Checks `has_children`.
+3. Retrieves that block’s children.
+4. Processes its child to-dos at `depth + 1`.
+5. Continues for deeper levels if necessary.
+
+Recursion is a natural fit because Notion blocks form a nested structure. The HTTPS call and recursive retrieval could be documented as API-related code, while the underlying recursive idea should still be understandable.
+
+### Task data changes
+
+The service currently returns:
+
+```python
+[title, checked]
+```
+
+Indentation and two-way updates require two more values:
+
+- The Notion block ID
+- The indentation depth
+
+I recommend returning dictionaries rather than increasingly cryptic list positions:
+
+```python
+{
+    'title': 'Read chapter 4',
+    'isCompleted': False,
+    'blockId': 'notion-block-id',
+    'indentLevel': 1
+}
+```
+
+Your `Task` class would then need:
+
+```text
+title
+isCompleted
+notionBlockId
+indentLevel
+```
+
+These new attributes are now genuinely necessary:
+
+- `notionBlockId` enables updating the matching Notion checkbox.
+- `indentLevel` tells the View where to draw it.
+
+### Drawing indentation
+
+A top-level task might use the current X-coordinate:
+
+```text
+checkbox X = 28
+text X = 55
+```
+
+Each indentation level could add approximately 16 pixels:
+
+```text
+depth 0 → text X 55
+depth 1 → text X 71
+depth 2 → text X 87
+```
+
+The checkbox, text, wrapping width, and mouse hitbox must all use the same calculated X-coordinate.
+
+### Important ordering decision
+
+Your current code moves all completed tasks below incomplete tasks. That can separate an indented child from its parent.
+
+For example:
+
+```text
+Parent task
+    Completed child
+Another task
+```
+
+could become:
+
+```text
+Parent task
+Another task
+    Completed child
+```
+
+I recommend preserving Notion’s original task order once indentation is supported. Completed tasks can remain struck through in place.
+
+Keeping parent-and-child groups together while also moving completed items would be considerably more complex.
+
+## 3. Refresh button behavior
+
+The Refresh button should mean:
+
+> Discard the current local task list and load the latest version from Notion.
+
+Its click bounds already exist visually:
+
+```text
+x: 216–271
+y: 28–56
+```
+
+When clicked, the Controller would:
+
+1. Recalculate today’s displayed date.
+2. Reset `app.taskScrollIndex` to `0`.
+3. Call `loadTasksFromNotion(app)`.
+4. Replace `app.tasks` with newly created `Task` objects.
+5. Display the load-error state if the request fails.
+
+Before two-way updating is implemented, Refresh will discard any checkbox changes made only in the widget. After two-way updates work, that is no longer a concern because successful clicks will already be stored in Notion.
+
+### Error-view retry
+
+Currently, an API error collapses the widget and prevents expansion. That also hides the Refresh button.
+
+I recommend making the error message clickable as a retry action:
+
+```text
+Uh oh—something went wrong
+Retry
+```
+
+Clicking Retry would call the same loading helper. This avoids requiring the user to restart the application after a temporary network failure.
+
+The request runs synchronously, so the widget may pause briefly during Refresh. Avoiding that would require threads or asynchronous programming, which is unnecessary complexity for this project.
+
+## 4. Two-way checkbox updates
+
+For this project, “two-way update” should initially mean only:
+
+- Notion checkbox state loads into the widget.
+- Clicking the widget checkbox updates Notion’s `checked` state.
+
+It should not initially include editing titles, creating tasks, or deleting tasks.
+
+### Required Notion metadata
+
+Each `Task` needs its corresponding Notion block ID:
+
+```python
+task.notionBlockId
+```
+
+Without it, the application knows the title but not which Notion block to update.
+
+### Service function
+
+Add a service function conceptually named:
+
+```text
+updateTaskCompletion(token, blockId, newCompletedValue)
+```
+
+It would send:
+
+```text
+PATCH /v1/blocks/{block_id}
+```
+
+with a JSON body containing the new `to_do.checked` Boolean.
+
+Notion’s update endpoint leaves omitted fields unchanged, so the request only needs to update the checked state. The integration must have the **update content** capability, not only read access. [Notion Update a block documentation](https://developers.notion.com/reference/update-a-block)
+
+### Controller sequence
+
+I recommend updating Notion before changing the local object:
+
+```text
+User clicks checkbox
+→ calculate the desired new value
+→ send PATCH request to Notion
+→ if successful, update Task.isCompleted
+→ if it fails, keep the original local value
+```
+
+This is easier to reason about than changing the UI first and then rolling it back.
+
+The application may pause briefly during the request, but it keeps the local and Notion states consistent.
+
+### Failure behavior
+
+A checkbox-update error should not erase all loaded tasks. Instead:
+
+- Leave that checkbox unchanged.
+- Print the technical error in the terminal.
+- Show a small sync-error indication or temporary message.
+
+This differs from an initial load failure, where there is no valid task list to display.
+
+## Suggested milestones
+
+### Milestone A: nested task data
+
+- Retrieve child to-do blocks.
+- Preserve block ID and indentation depth.
+- Print the resulting dictionaries in `notion_test.py`.
+- Do not change the UI yet.
+
+### Milestone B: Model and layout
+
+- Add `notionBlockId` and `indentLevel` to `Task`.
+- Preserve Notion order.
+- Draw indentation.
+- Confirm checkbox hitboxes remain aligned.
+
+### Milestone C: scrolling
+
+- Add `app.taskScrollIndex`.
+- Start layout from that index.
+- Draw Up and Down controls.
+- Handle clicks and optional arrow keys.
+
+### Milestone D: refresh
+
+- Connect the existing button.
+- Reset scrolling.
+- Reload tasks.
+- Add retry behavior for load errors.
+
+### Milestone E: two-way completion
+
+- Enable update-content permission in Notion.
+- Add the PATCH service function.
+- Update one dedicated test task.
+- Connect checkbox clicks only after that isolated test succeeds.
+
+Before implementing, the main design decision is whether you approve preserving Notion order instead of moving completed tasks to the bottom. I strongly recommend preserving order so indented children stay with their parents.

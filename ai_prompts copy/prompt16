@@ -1,0 +1,181 @@
+Prompt to Codex:
+
+My Notion integration is now working, and I am satisfied with the existing task features of my 15-112 productivity widget.
+
+I want to begin integrating Google Calendar using a similar development process to my Notion integration.
+
+Please inspect my existing project structure and AGENTS.md.
+
+For this step, I want to understand and configure the Google Calendar API, not implement the integration yet.
+
+Please explain:
+1. How Google Calendar API authentication differs from Notion authentication.
+2. What OAuth is and how it works conceptually.
+3. How to create a Google Cloud project and enable the Calendar API.
+4. How to configure OAuth for a desktop Python application.
+5. How to request read-only calendar access.
+6. Which Python packages are necessary and why.
+7. How to securely store credentials and authentication tokens outside GitHub.
+
+Use the current official Google Calendar API documentation.
+
+Walk me through the setup step by step, allowing me to complete each step myself.
+
+Identify concepts that are beyond 15-112 and may need to be declared exempt.
+
+Do not modify files, install packages, or implement anything until I approve. Do not commit or push.
+
+
+Response:
+
+Your project is ready for a separate Google Calendar service module later, but authentication is more involved than Notion. I inspected `AGENTS.md`, the Python files, and `.gitignore`. I made no changes and installed nothing.
+
+One important finding: `.gitignore` currently excludes `.env`, but it does not exclude Google’s usual `credentials.json` or `token.json`. Do not download either file into the repository yet.
+
+## 1. Notion authentication vs. Google authentication
+
+Your Notion integration uses one long-lived integration token:
+
+```text
+Widget → sends NOTION_TOKEN → Notion API
+```
+
+The token represents your Notion integration. Pages must be shared with that integration.
+
+Google Calendar uses OAuth 2.0 because the widget accesses private data belonging to a Google user:
+
+```text
+Widget → opens Google sign-in
+User → approves read-only access
+Google → gives widget temporary access and refresh tokens
+Widget → uses access token for Calendar API
+```
+
+There are two different credential categories:
+
+- **OAuth client credentials** identify your widget to Google.
+- **User tokens** prove that a particular Google user authorized the widget.
+
+A service account is not the right default for accessing your personal calendar; a desktop OAuth client is.
+
+## 2. OAuth conceptually
+
+OAuth lets the user grant limited access without giving the application their Google password.
+
+The desktop flow is:
+
+1. Your application identifies itself using its OAuth client ID.
+2. It opens Google’s authorization page in the system browser.
+3. The user signs in and sees the requested permission.
+4. The user accepts or denies it.
+5. Google sends an authorization result back to a temporary local address on the computer.
+6. The OAuth library exchanges that result for:
+   - A short-lived **access token**, used for API requests.
+   - A **refresh token**, used to obtain new access tokens later.
+7. Future launches reuse or refresh the stored token instead of requesting consent every time.
+
+Google recommends its client libraries because they handle the browser flow, local redirect, token refresh, and security details such as PKCE. [Google OAuth for desktop apps](https://developers.google.com/identity/protocols/oauth2/native-app)
+
+## 3–4. Cloud and desktop-app configuration
+
+The setup sequence will be:
+
+1. Create a Google Cloud project.
+2. Enable the Google Calendar API in that project.
+3. Configure the OAuth consent screen under **Google Auth Platform**.
+4. Set the audience:
+   - **Internal** if you have an eligible Google Workspace organization and only its users need access.
+   - Otherwise, choose **External**, keep it in testing, and add your Google account as a test user.
+5. Add the required read-only scope under **Data Access**.
+6. Go to **Google Auth Platform → Clients**.
+7. Create an OAuth client whose application type is **Desktop app**.
+8. Do not select the optional AI-agent setting; this widget is a regular desktop application.
+9. Download the client JSON, but store it outside the repository.
+
+These labels follow Google’s current console instructions. [Google Calendar Python quickstart](https://developers.google.com/workspace/calendar/api/quickstart/python), [OAuth consent configuration](https://developers.google.com/workspace/guides/configure-oauth-consent)
+
+## 5. Read-only access
+
+Because your widget needs to display events but not create or edit them, the narrowest suitable scope is:
+
+```text
+https://www.googleapis.com/auth/calendar.events.readonly
+```
+
+This allows the application to view events on calendars the user can access.
+
+Google’s quickstart uses the broader:
+
+```text
+https://www.googleapis.com/auth/calendar.readonly
+```
+
+That permits reading calendars more generally. For the existing “Upcoming event” feature, I recommend `calendar.events.readonly` under the least-privilege principle. If you later need to list the user’s calendars, we can additionally consider `calendar.calendarlist.readonly`. [Official Calendar scope list](https://developers.google.com/workspace/calendar/api/auth)
+
+## 6. Python packages
+
+Google’s official quickstart installs:
+
+- `google-api-python-client`
+  - Builds the Calendar API service and sends event-list requests.
+- `google-auth-oauthlib`
+  - Runs the desktop browser authorization flow.
+- `google-auth-httplib2`
+  - Connects Google authentication credentials to the HTTP client.
+
+Your Python 3.13 installation satisfies the quickstart’s Python 3.10.7-or-newer requirement. Your project currently has no dependency manifest, so we should decide how to document these packages before installing them.
+
+## 7. Secure credential storage
+
+Two files will eventually be involved:
+
+- `credentials.json`
+  - Identifies the OAuth desktop application.
+- `token.json`
+  - Contains the user’s access and refresh tokens.
+
+Recommended project-specific approach:
+
+1. Store both in a private directory outside the Git repository.
+2. Later, provide their paths through environment variables, similar to your Notion configuration.
+3. Never hardcode their contents in Python.
+4. Never place either file in `ai_prompts`, screenshots, documentation, or Git.
+5. Before implementation, add defensive ignore rules for common credential filenames.
+6. Treat `token.json` especially carefully because it authorizes access to the user’s calendar.
+
+Google explicitly says not to commit OAuth credentials and to store user tokens securely. [Google OAuth security practices](https://developers.google.com/identity/protocols/oauth2/resources/best-practices)
+
+## Likely 15-112 exemptions
+
+These concepts go beyond normal 15-112 material and should be declared exempt:
+
+- OAuth 2.0 authorization protocol.
+- Access tokens and refresh tokens.
+- Browser consent and local redirect flow.
+- PKCE and other OAuth security mechanisms.
+- Google authentication libraries and their boilerplate.
+- Google API client construction and token refresh.
+- Secure credential/token storage.
+
+Your own application logic should remain understandable and non-exempt:
+
+- Converting returned event dictionaries into simple event data.
+- Choosing the next event.
+- Updating `app` state.
+- Drawing the event.
+- Refresh behavior and error handling.
+
+## First setup task
+
+Complete only this first part now:
+
+1. Open the [Google Cloud Console](https://console.cloud.google.com/).
+2. Use the project picker at the top.
+3. Select **New Project**.
+4. Give it a recognizable name such as `15-112 Productivity Widget`.
+5. Create it and make sure it is selected.
+6. Open **APIs & Services → Library**.
+7. Search for **Google Calendar API**.
+8. Open it and click **Enable**.
+
+Do not create or download credentials yet. Once this is complete, the next step is configuring the OAuth consent screen and audience.

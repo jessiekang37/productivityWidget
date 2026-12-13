@@ -1,0 +1,187 @@
+Prompt to ChatGPT Plus:
+
+ok I'm satisfied with the display of the tasks and collapsed states! I want to start learning and looking into connecting to the notion API
+
+Work with me to figure out best course of action for this
+
+Response:
+
+# Stage 3: Connecting Your Widget to Notion
+
+Now that your task display, checkbox interactions, and collapsed states work, I recommend moving to the Notion API integration.
+
+This is an exciting stage because your widget will transition from displaying sample tasks to displaying your actual daily to-do list.
+
+However, I want to approach this differently from asking Codex to build the entire integration. We'll learn how the API works, test each part independently, and only then connect it to CMU Graphics.
+
+## 1. What we're trying to accomplish
+
+Your Notion structure is already set up well:
+
+- Gallery database containing weekly pages.
+- A `Week Start` date property.
+- Daily headings (Monday through Sunday).
+- Built-in Notion to-do checkboxes.
+
+Our goal is to turn that information into your existing `Task` objects.
+
+Notion Weekly Gallery
+
+week of 11/23-11/29
+
+Week Start: November 23, 2026
+
+Find Wednesday's heading
+
+Wednesday
+
+Review linear algebra
+
+Work on 112 project
+
+Python: Notion Connector
+
+Reads data and creates Task objects
+
+Today's Focus
+
+Live Notion data
+
+Review linear algebra
+
+Work on 112 project
+
+Illustrative workflow using example tasks, not a live connection.
+
+The key is that your existing View and Controller should barely need to change. Only the source of `app.tasks` changes.
+
+## 2. The approach I recommend
+
+I would split the integration into four milestones.
+
+| Milestone                | Goal                                 | What you'll learn              |
+| ------------------------ | ------------------------------------ | ------------------------------ |
+| 1. Authentication        | Allow your Python app to read Notion | APIs, tokens, permissions      |
+| 2. Weekly page selection | Find the page for the current week   | Dates, filtering, dictionaries |
+| 3. Daily task extraction | Find today's heading and checkboxes  | Lists, loops, nested data      |
+| 4. Widget integration    | Replace sample tasks with real tasks | OOP, MVC, debugging            |
+
+We should keep the first version read-only. That means checking a task in the widget will temporarily update its local state, but won't update Notion until we implement two-way synchronization.
+
+This is important because otherwise a refresh could undo a completion change made only in your widget.
+
+## 3. How the Notion API fits into your project
+
+An API is a way for your Python program to request information from another application.
+
+For example, Notion might return information conceptually like this:
+
+```
+{    "type": "to_do",    "to_do": {        "rich_text": [            {"plain_text": "Finish 112 project"}        ],        "checked": False    }}
+```
+
+This is a simplified illustration of a Notion block response.
+
+Your job is to extract:
+
+```
+title = "Finish 112 project"isCompleted = False
+```
+
+Then create:
+
+```
+Task(title, isCompleted)
+```
+
+That's where the API connects to your existing OOP work.
+
+I'd isolate the external requests in a `notion_service.py` file, while keeping the logic for organizing tasks simple enough that you can explain it during your oral assessment.
+
+## 4. First, let's set up your Notion integration
+
+We don't need Codex to write code yet. Let's establish access first.
+
+Step 1 — Create an integration
+
+Open [Notion Integrations](https://www.notion.so/profile/integrations?utm_source=chatgpt.com) and create a new internal integration for your workspace.
+
+Name it something like `112 Productivity Widget`.
+
+Step 2 — Set permissions
+
+Enable Read content. We don't need write or update permissions yet because we're starting with read-only synchronization.
+
+Step 3 — Grant access to your gallery
+
+Open your weekly to-do gallery in Notion. Use the page's `•••` menu and find Connections or Add connections.
+
+Select your new integration. Ensure it has access to the gallery database and its weekly pages.
+
+Step 4 — Keep your token private
+
+Notion provides an integration token used to authenticate API requests. Don't paste it into ChatGPT or Codex, and don't commit it to GitHub.
+
+We'll configure it locally when we begin testing.
+
+## 5. What we'll build after authentication
+
+I suggest these segmented Codex sessions:
+
+1. First request: Connect and retrieve a page
+
+   Confirm Python can communicate with Notion and retrieve basic information. No widget changes.
+
+2. Second request: Find the current week
+
+   Use your `Week Start` property to select the correct weekly page. Current Notion API versions distinguish databases from their underlying data sources, so we'll use the appropriate endpoint.&#x20;
+
+   [image](https://www.google.com/s2/favicons?domain=https://developers.notion.com\&sz=32)
+
+   Notion Docs
+
+3. Third request: Extract today's checkboxes
+
+   Read the page's blocks and identify the to-do items under today's weekday heading.
+
+4. Fourth request: Create Task objects
+
+   Convert the extracted data into your existing `Task` class and verify the results independently.
+
+5. Fifth request: Connect to the UI
+
+   Replace the sample `app.tasks` with the retrieved tasks, while keeping a sample-data fallback for grading.
+
+### Your first Codex prompt
+
+Once the Notion integration is created and connected to your gallery, use this:
+
+I'm beginning the Notion API integration for my 15-112 term project.
+
+My existing CMU Graphics widget and Task class already work.
+
+For this session, I want to learn how to authenticate with the Notion API and retrieve information from my weekly gallery.
+
+Please:
+
+1. Explain what an API request and response are.
+2. Explain how an integration token authenticates requests.
+3. Compare using Python's built-in urllib with an external Notion SDK, and recommend the simplest understandable approach.
+4. Explain how to store my token locally without committing it to GitHub.
+5. Identify the correct current Notion API endpoints for accessing a database, its data source, and page contents.
+
+Do not modify main.py or implement the full integration yet.
+
+Before writing any code, explain the plan and wait for my approval.
+
+Use only concepts from 15-112 wherever possible. Clearly identify advanced API boilerplate that might need to be declared exempt.
+
+Do not install packages, commit, or push without my permission.
+
+One important deadline consideration: It's November 25, and you're targeting December 2 for completion. I'd give the Notion integration roughly two development sessions. If authentication or API parsing becomes unexpectedly difficult, preserve the working widget and sample-data mode rather than sacrificing the rest of the project.
+
+### Let's start with just one action.
+
+Open Notion's integrations page and create your read-only integration. Then connect it to your weekly gallery.
+
+Tell me when that's done, or send a screenshot if you get stuck. We'll move to retrieving your first real Notion response before changing any widget code.

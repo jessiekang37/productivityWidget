@@ -1,0 +1,216 @@
+Prompt to Codex:
+I'm ready for the next stage of my 15-112 term project.
+
+I've implemented a Task class with __init__, __repr__, and toggleCompleted, and tested that toggling works.
+
+Now I want to connect my Task objects to the existing static CMU Graphics widget.
+
+Please inspect my current main.py.
+
+For this step:
+1. Explain how my placeholder task data is currently stored.
+2. Explain how the drawing functions currently use that data.
+3. Show me which parts need to change to use a list of Task objects.
+4. Help me update onAppStart(app) to create sample Task objects.
+5. Help me update the View to draw task titles and completion states from those objects.
+
+IMPORTANT:
+- Explain the changes before editing.
+- Wait for my approval before modifying files.
+- Preserve my existing UI design and layout.
+- Use only 15-112 Python and CMU Graphics concepts.
+- Do not implement mouse clicking, APIs, or new classes yet.
+- Do not commit or push changes.
+
+I want to understand how the Model connects to the View through app.tasks.
+
+
+
+Response:
+
+Your current code has already completed the dictionary-to-`Task` conversion correctly. No edits are needed for this stage, and I did not modify any files.
+
+## 1. How the placeholder tasks are stored
+
+In `onAppStart`, `app.tasks` is a list:
+
+```python
+app.tasks = [
+    Task('Review project plan', True),
+    Task('Finish design sketch', True),
+    Task('Write project notes', False),
+    Task('Plan tomorrow\'s tasks', False)
+]
+```
+
+Each item is now a `Task` object—not a dictionary.
+
+For example:
+
+```python
+Task('Review project plan', True)
+```
+
+calls `Task.__init__`, producing an object with:
+
+```python
+task.title
+task.isCompleted
+```
+
+`app.tasks` is part of the Model because it stores the application’s task information.
+
+Previously, a task dictionary would have looked like:
+
+```python
+{'title': 'Review project plan', 'completed': True}
+```
+
+and its information would be accessed with square brackets:
+
+```python
+task['title']
+task['completed']
+```
+
+## 2. How the View uses the objects
+
+The data travels through the program like this:
+
+```text
+onAppStart
+    ↓
+app.tasks
+    ↓
+drawTaskSection
+    ├── drawTaskRow
+    └── drawProgressBar
+            ↓
+     getCompletedCount
+```
+
+### `drawTaskSection`
+
+This loop visits each position in `app.tasks`:
+
+```python
+for index in range(len(app.tasks)):
+    rowY = 140 + index * 34
+    drawTaskRow(app.tasks[index], rowY)
+```
+
+`app.tasks[index]` retrieves one `Task` object and passes it to `drawTaskRow`.
+
+### `drawTaskRow`
+
+This function reads the object’s attributes:
+
+```python
+drawCheckbox(task.isCompleted, y)
+```
+
+The checkbox receives the task’s completion state.
+
+```python
+textColor = 'gray' if task.isCompleted else 'darkSlateGray'
+```
+
+The completion state also determines the text color.
+
+```python
+drawLabel(task.title, ...)
+```
+
+The label displays the object’s title.
+
+```python
+if task.isCompleted:
+```
+
+Completed tasks receive a strikethrough line.
+
+### `getCompletedCount`
+
+This function loops over the same objects:
+
+```python
+for task in tasks:
+    if task.isCompleted:
+        completedCount += 1
+```
+
+It counts the number whose `isCompleted` attribute is `True`.
+
+### `drawProgressBar`
+
+This function uses that count:
+
+```python
+completedCount = getCompletedCount(app.tasks)
+taskCount = len(app.tasks)
+progress = completedCount / taskCount
+```
+
+With two completed tasks out of four:
+
+```text
+progress = 2 / 4 = 0.5
+```
+
+Therefore, the blue bar is half the total width.
+
+## 3. Parts that needed to change
+
+These are the changes required to move from dictionaries to objects:
+
+| Purpose | Dictionary version | Object version |
+|---|---|---|
+| Create a task | `{'title': '...', 'completed': True}` | `Task('...', True)` |
+| Read its title | `task['title']` | `task.title` |
+| Read its status | `task['completed']` | `task.isCompleted` |
+| Measure title | `len(task['title'])` | `len(task.title)` |
+
+You have already made all of these changes in:
+
+- `onAppStart`
+- `drawTaskRow`
+- `getCompletedCount`
+
+## 4. Role of `toggleCompleted`
+
+Your method:
+
+```python
+def toggleCompleted(self):
+    self.isCompleted = not self.isCompleted
+```
+
+changes the object itself. For example:
+
+```python
+app.tasks[0].toggleCompleted()
+```
+
+would change the first task’s completion state.
+
+The next time `redrawAll` runs, the View would read the updated `isCompleted` value and automatically show:
+
+- A different checkbox
+- A different text color
+- A changed strikethrough
+- A changed completion count
+- A changed progress bar
+
+We are correctly not calling this method yet because mouse interaction is outside the current step.
+
+## MVC connection
+
+The important idea is that `app.tasks` connects the Model and View:
+
+- `Task` objects hold the Model data.
+- `onAppStart` creates those objects.
+- `app.tasks` keeps them available to the application.
+- The drawing functions read their attributes.
+- The View does not create or modify the tasks.
+
+Your current implementation meets the requested goal while preserving the existing layout. No classes, interactions, or APIs need to be added.

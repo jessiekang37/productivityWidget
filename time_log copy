@@ -1,0 +1,83 @@
+###############################################
+Total Time: 955 minutes (15 hrs, 55 minutes)
+###############################################
+
+###############################################
+Date: 19-Nov
+Start Time: 8:00pm
+End Time: 9:00pm
+Duration; 60 minutes
+Description: Github / VS Code set up and brainstorming ideas
+###############################################
+Date: 21-Nov
+Start Time: 4:20pm
+End Time: 6:10pm
+Duration: 110 minutes
+Description: created basic wireframes on figma for design; worked w Codex to figure out project strucutre + steps; created basic static frame of expanded form
+###############################################
+Date: 23-Nov
+Start Time: 5:30pm
+End Time: 7:25pm
+Duration: 115 minutes 
+Description: wrote out Task Class (manages all tasks), created controller to enable task checkoffs. Added display features where done tasks get moved to the bottom, empty lists are accounted for, can only display 5 tasks at once, etc.
+###############################################
+Date: 25-Nov
+Start Time: 1:30pm
+End Time: 2:55pm
+Duration: 85 minutes
+Description: Created collapsed states of display, made task display to wrap around long lines of task text + ensured it still worked properly, UI changes, started looking into Notion API integration
+###############################################
+Date: 27-Nov
+Start Time: 3:30pm
+End Time: 5:05pm
+Duration: 95 minutes
+Description: Created a read-only Notion API test using Python's urllib, successfully authenticated with Notion, retrieved the database and data source schema, and queried the weekly gallery pages.
+
+###############################################
+Date: 28-Nov
+Start Time: 11:50pm
+End Time: 1:30am
+Duration: 100 minutes
+Description: Finished notion_test.py to correctly extract todo + title data from Notion and print based on the week and day. Created notion_service.py to separate reusable Notion API logic from the CMU Graphics application. Worked w Codex to add cursor-based pagination for weekly pages and page blocks. Verified that the service returns today’s Notion tasks as title and completion-status pairs
+
+###############################################
+Date: 29-Nov
+Start Time: 9:45pm
+End Time: 10:30
+Duration: 45 minutes
+Description: connected notion.service.py to main.py + ran tests to ensure working as intended
+
+###############################################
+Date: 30-Nov
+Start Time: 9:10pm
+End Time: 11:15pm
+Duration: 125 minutes
+Description: saved tokens / IDs for further use without having to reload it each new terminal; added scroll behavior and changed layout type to be by "pages" rather by task for ease of navigation; revised code to handle indented tasks
+
+###############################################
+Date: 1-Dec
+Start Time: 11:30pm
+End Time: 12:05am
+Duration: 35 minutes
+Description: Refresh button working; created 2-way change between the widget and notion site!
+
+###############################################
+Date: 2-Dec
+Start Time: 11:00pm
+End Time: 11:50pm
+Duration: 50 minutes
+Description: Set up google authentication + created project within Google; created google_calendar.py to handle gcal connection; set up envrionmental variables + main function in google_calendar.py
+
+###############################################
+Date: 3-Dec
+Start Time: 4:25pm
+End Time: 6:05pm
+Duration: 100 minutes
+Description: Added user login + credentials check; generated authentication token for user test; created google_calendar_service.py to implement later into main.py + reconfigured google_calendar_test.py to test the new service file; began connecting google_calendar_service.py to main.py
+
+###############################################
+Date: 3-Dec
+Start Time: 10:40pm
+End Time: 11:15pm
+Duration: 35min
+Description: Finished connecting google_calendar_service.py to enable the event display! Made UI fixes/changes; final tests and checks with the widget.

@@ -1,0 +1,177 @@
+Prompt to Codex:
+
+My 15-112 term project is now fully functional, including my Notion and Google Calendar integrations. I am satisfied with the existing UI and functionality.
+
+My final goal is to make my existing CMU Graphics application behave like a floating desktop widget on my Mac.
+
+Desired behavior:
+- Automatically position the window in the top-right corner of my screen.
+- Keep the window above other normal applications, even when I click into Chrome or VS Code.
+- Allow me to toggle always-on-top behavior.
+- Preserve my existing expanded and collapsed states.
+- Allow me to minimize and restore the widget.
+
+I have approximately one hour to implement this.
+
+Before modifying anything:
+1. Inspect my current project and installed CMU Graphics version.
+2. Identify the actual graphics and window-management backend used by my installation.
+3. Investigate whether that backend supports window positioning and always-on-top behavior.
+4. Determine the simplest compatible implementation without modifying the installed CMU Graphics library.
+5. Compare native Python window management with external macOS window-management options.
+6. Explain the limitations of each approach and recommend the most feasible one.
+
+Do not assume CMU Graphics uses Tkinter.
+
+Do not rebuild my application using another graphics framework.
+
+Preserve all existing Notion, Google Calendar, MVC, and UI functionality.
+
+Any platform-specific code should be isolated and optional so main.py continues to run normally on a grader's computer.
+
+Do not modify files or install packages yet. Wait for my approval.
+
+Do not commit or push.
+
+
+Response:
+
+The best one-hour approach is an optional PyObjC/AppKit adapter. It can position the existing CMU Graphics window, place it at macOS’s floating window level, and minimize it without changing CMU Graphics itself. External window managers are slower to configure and less grader-friendly.
+
+No files were modified and no packages were installed.
+
+## What CMU Graphics actually uses
+
+Your installation is:
+
+- `cmu-graphics` 3.0.2
+- `cmu-graphics-helpers` 0.1.11
+- Apple Silicon (`arm64`)
+- Python 3.13
+
+It does **not** use Tkinter.
+
+The backend chain is:
+
+```text
+main.py
+→ cmu_graphics
+→ cmu_graphics_helpers.wyvern
+→ Rust winit 0.30.13
+→ macOS AppKit NSWindow
+```
+
+`cmu_graphics` imports the compiled helper through [deps.py](/Users/jessiekang/Library/Python/3.13/lib/python/site-packages/cmu_graphics/deps.py:18). Its event loop creates the native window through `wyvern.run` in [cmu_graphics.py](/Users/jessiekang/Library/Python/3.13/lib/python/site-packages/cmu_graphics/cmu_graphics.py:1210).
+
+The compiled helper exposes only:
+
+```text
+run
+set_size
+set_fullscreen
+set_cursor_visible
+set_active_screen
+set_steps_per_second
+quit
+```
+
+It does not expose position, window level, minimize, or restore.
+
+The underlying `winit` library supports all three operations:
+
+- `set_outer_position`
+- `set_minimized`
+- `set_window_level`
+
+Its `AlwaysOnTop` level is specifically designed to remain above normal windows. However, CMU Graphics’s Python binding does not provide access to those methods. [winit window API](https://docs.rs/winit/latest/winit/window/struct.Window.html), [winit window levels](https://docs.rs/winit/0.30.13/winit/window/enum.WindowLevel.html)
+
+## Options compared
+
+| Approach | Top-right | Always on top | Minimize/restore | Main limitation |
+|---|---:|---:|---:|---|
+| CMU Graphics API | No | No | Native title bar only | Required methods are not exposed |
+| PyObjC + AppKit | Yes | Yes | Yes | Optional macOS-only dependency |
+| Python `ctypes` + Objective-C runtime | Technically | Technically | Technically | Fragile, unsafe, and too complex for one hour |
+| AppleScript/System Events | Yes | No persistent level | Yes | Requires Accessibility and cannot reliably pin |
+| yabai | Yes | Yes | Yes | Install/configuration; advanced stacking requires partially disabling SIP |
+| Rectangle/Hammerspoon-style tools | Positioning | Varies | Varies | Separate application and user configuration |
+
+Apple’s UI scripting can control application windows but requires Accessibility permission. It is useful for moving and minimizing, not for assigning a true persistent floating level. [Apple UI scripting guide](https://developer.apple.com/library/archive/documentation/LanguagesUtilities/Conceptual/MacAutomationScriptingGuide/AutomatetheUserInterface.html)
+
+Yabai supports moving, minimizing, restoring, and stacking layers, but its above-layer operations require partially disabling System Integrity Protection. That is not reasonable for this project or the remaining time. [yabai command reference](https://github.com/asmvik/yabai/blob/master/doc/yabai.asciidoc)
+
+## Recommended implementation
+
+Use a separate optional file such as:
+
+```text
+mac_window.py
+```
+
+It would use PyObjC to access the `NSWindow` that `winit` already created. Apple’s APIs directly support:
+
+- Positioning with `setFrameOrigin`.
+- Floating above normal windows using `NSWindow.Level.floating`.
+- Returning to ordinary stacking with `NSWindow.Level.normal`.
+- Minimizing with `miniaturize`.
+- Restoring with `deminiaturize`.
+
+Floating-level windows stay above normal-level Chrome and VS Code windows. [Apple window positioning](https://developer.apple.com/documentation/appkit/nswindow/setframeorigin(_:)), [Apple window levels](https://developer.apple.com/documentation/appkit/nswindow/level-swift.struct), [Apple minimize/restore API](https://developer.apple.com/documentation/AppKit/NSWindow)
+
+PyObjC is the standard Python-to-Objective-C bridge and supports your Python/macOS/arm64 environment. It is not currently installed. [PyObjC installation](https://pyobjc.readthedocs.io/en/latest/install.html)
+
+### Isolation design
+
+```text
+main.py
+    ↓ only when ENABLE_MAC_WIDGET=1
+mac_window.py
+    ↓ only when on macOS and PyObjC is available
+AppKit NSWindow
+```
+
+The adapter would:
+
+- Return harmlessly on non-macOS systems.
+- Return harmlessly if PyObjC is absent.
+- Be enabled locally through an environment variable.
+- Never change the installed CMU Graphics package.
+- Leave Notion, Calendar, MVC state, collapse state, and drawing unchanged.
+- Let a grader run `main.py` normally without installing PyObjC.
+
+## Timing issue
+
+The native window does not exist during `onAppStart`. CMU Graphics calls `onAppStart` before entering `wyvern.run`, which creates the window.
+
+Therefore, the adapter should run once during the first `onStep`:
+
+```text
+onAppStart
+→ initialize “not configured yet”
+→ native window is created
+→ first onStep
+→ locate window, move top-right, enable floating level
+→ mark configured
+```
+
+This avoids polling continuously.
+
+## Toggle and minimize behavior
+
+For the one-hour version, I recommend:
+
+- `P` key: toggle pinned/normal window level.
+- Yellow title-bar button or `M` key: minimize.
+- Click the minimized window in the Dock to restore.
+- Existing Collapse button continues controlling `app.isCollapsed`.
+
+Restoration cannot use an in-widget key while the window is minimized because the window no longer receives keyboard input. Dock restoration is normal native macOS behavior.
+
+## Limitations
+
+- Floating level applies on the current macOS Space. Following full-screen apps or every Space would require additional AppKit collection behavior and more testing.
+- The floating window stays above normal windows, but system alerts and higher-level system UI can still cover it.
+- PyObjC and all native window calls should be declared exempt from 15-112 understanding requirements.
+- Your state variables, keyboard controller, opt-in check, and one-time setup flag remain understandable student code.
+
+My recommendation is to implement the optional PyObjC adapter next. Estimated time: roughly 30–45 minutes, including installation and testing.

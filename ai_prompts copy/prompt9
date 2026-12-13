@@ -1,0 +1,272 @@
+Prompt to Codex:
+
+I'm beginning the Notion API integration for my 15-112 term project.
+
+My existing CMU Graphics widget and Task class already work.
+
+For this session, I want to learn how to authenticate with the Notion API and retrieve information from my weekly gallery.
+
+Please:
+1. Explain what an API request and response are.
+2. Explain how an integration token authenticates requests.
+3. Compare using Python's built-in urllib with an external Notion SDK, and recommend the simplest understandable approach.
+4. Explain how to store my token locally without committing it to GitHub.
+5. Identify the correct current Notion API endpoints for accessing a database, its data source, and page contents.
+
+Do not modify main.py or implement the full integration yet.
+
+Before writing any code, explain the plan and wait for my approval.
+
+Use only concepts from 15-112 wherever possible. Clearly identify advanced API boilerplate that might need to be declared exempt.
+
+Do not install packages, commit, or push without my permission.
+
+
+Response:
+
+No files were modified, and no packages were installed. I recommend learning the raw HTTP flow with Python’s standard library first, in a separate test file after approval—not inside `main.py`.
+
+## 1. API requests and responses
+
+An API request is a message your program sends to Notion. It contains:
+
+- A URL identifying the resource
+- An HTTP method:
+  - `GET` retrieves something
+  - `POST` sends information or performs a query
+- Headers containing authentication and API-version information
+- Sometimes a JSON body containing filters or sorting instructions
+
+An API response is Notion’s reply. It contains:
+
+- A status code:
+  - `200`: success
+  - `400`: malformed request
+  - `401`: invalid or missing token
+  - `403`: insufficient capability
+  - `404`: resource not found or not shared with the connection
+  - `429`: too many requests
+- Response headers
+- Usually a JSON body
+
+Python converts the JSON response into familiar dictionaries and lists. Your eventual flow will be:
+
+```text
+Notion JSON response
+        ↓
+Python dictionaries and lists
+        ↓
+Task objects
+        ↓
+app.tasks
+        ↓
+CMU Graphics View
+```
+
+Notion’s API uses the base URL `https://api.notion.com`, JSON for most request bodies, and cursor-based pagination for long result lists. [Notion API conventions](https://developers.notion.com/reference/intro)
+
+## 2. Integration-token authentication
+
+Notion now generally calls integrations “connections.” For this personal project, an internal connection with read access is appropriate; it uses one static API token and does not require OAuth. [Notion internal connections](https://developers.notion.com/guides/connections-and-tokens/internal-connections)
+
+The request includes an authorization header conceptually containing:
+
+```text
+Authorization: Bearer YOUR_TOKEN
+```
+
+“Bearer” means possession of the token proves that the request comes from the connection.
+
+The token does two related jobs:
+
+- Authentication: identifies the connection.
+- Authorization: limits the connection to its configured capabilities and shared content.
+
+A valid token alone is insufficient. You must also grant the connection access to the weekly gallery/database through the connection’s **Content access** settings or Notion’s **Connections** menu. New connections have no page access by default. [Notion access and authentication instructions](https://developers.notion.com/guides/connections-and-tokens/internal-connections)
+
+Every request also needs a `Notion-Version` header. As of November 27, 2026, the current documented version is `2026-03-11`. [Notion versioning](https://developers.notion.com/reference/versioning)
+
+## 3. `urllib` versus a Notion SDK
+
+### Python’s built-in `urllib`
+
+Advantages:
+
+- Already included with Python
+- No package installation
+- Makes the request/response process visible
+- Fits the project’s goal of understandable, course-appropriate code
+- Avoids an additional project dependency
+
+Disadvantages:
+
+- More boilerplate
+- Requires explicit headers
+- JSON request bodies must be encoded to bytes
+- Response bytes must be decoded
+- HTTP errors require slightly unfamiliar exception handling
+
+### External Python Notion SDK
+
+Advantages:
+
+- Shorter method calls
+- Hides header and request construction
+- May simplify pagination and errors
+
+Disadvantages:
+
+- Requires an external package
+- Hides the HTTP concepts you are trying to learn
+- Adds unfamiliar abstractions
+- A community Python package may lag behind Notion’s current database/data-source API
+- Notion’s documented first-party SDK is for JavaScript/TypeScript; the official documentation demonstrates Python primarily with raw HTTP clients
+
+### Recommendation
+
+Use:
+
+- `urllib.request` for HTTP
+- `json` for request and response data
+- `os` for reading the token
+
+All three are built into Python.
+
+Potentially exempt boilerplate to discuss with your instructor or TA:
+
+- Constructing `urllib.request.Request`
+- Encoding JSON into bytes
+- Decoding response bytes
+- `HTTPError` and `URLError` handling
+- Cursor-based pagination
+- Recursively retrieving nested page blocks
+
+You should still understand:
+
+- Which endpoint is called
+- Why each header is needed
+- The meaning of the status code
+- How JSON dictionaries become `Task` objects
+
+## 4. Storing the token
+
+Do not put the token in:
+
+- `main.py`
+- A committed configuration file
+- `ai_prompts`
+- `citations`
+- Screenshots
+- Error messages copied into documentation
+
+The cleanest dependency-free approach is an environment variable named something like `NOTION_TOKEN`. Your Python process reads it through the standard `os` module, but the secret never appears in the repository.
+
+For the first test, set the environment variable in the same terminal session used to run the program. Later, you could configure it persistently outside the project directory.
+
+A `.env` file is another common option, and your repository already ignores `.env`; however, Python does not automatically read `.env` files. The common loader, `python-dotenv`, would be an additional package. I therefore recommend a normal environment variable for now.
+
+If the token is ever committed or pasted into an AI conversation, revoke or refresh it immediately.
+
+## 5. Current Notion resource structure and endpoints
+
+Current Notion APIs separate databases, data sources, pages, and page-body blocks:
+
+```text
+Database
+└── Data source
+    └── Page
+        ├── Property values
+        └── Content blocks
+```
+
+A database contains data sources and views. A data source holds the property schema and is the parent of its pages. [Notion’s current database model](https://developers.notion.com/guides/data-apis/working-with-databases)
+
+### Retrieve the database container
+
+```text
+GET /v1/databases/{database_id}
+```
+
+This returns database metadata and a `data_sources` list containing each source’s ID and name. [Retrieve a database](https://developers.notion.com/reference/retrieve-database)
+
+### Retrieve the data-source schema
+
+```text
+GET /v1/data_sources/{data_source_id}
+```
+
+This returns properties such as the title, checkbox, status, or date schema. [Retrieve a data source](https://developers.notion.com/reference/retrieve-a-data-source)
+
+### Query the tasks/pages
+
+```text
+POST /v1/data_sources/{data_source_id}/query
+```
+
+This returns the pages stored in the data source. A POST is used because filters and sorts may be sent in a JSON body. [Query a data source](https://developers.notion.com/reference/query-a-data-source)
+
+Do not use the older database-query endpoint:
+
+```text
+POST /v1/databases/{database_id}/query
+```
+
+That belongs to the deprecated pre-data-source model.
+
+### Retrieve one page and its properties
+
+```text
+GET /v1/pages/{page_id}
+```
+
+This returns page metadata and property values. [Retrieve a page](https://developers.notion.com/reference/retrieve-a-page)
+
+For your task widget, a data-source query will probably already return the title and completion property needed to create each `Task`. Retrieving each page separately may be unnecessary.
+
+### Retrieve the body of a page
+
+```text
+GET /v1/blocks/{page_id}/children
+```
+
+Page content is represented as child blocks. Nested blocks may require additional requests, and results may be paginated. [Retrieve block children](https://developers.notion.com/reference/get-block-children)
+
+A newer alternative is:
+
+```text
+GET /v1/pages/{page_id}/markdown
+```
+
+This returns page-body content rendered as Notion-flavored Markdown. [Retrieve page as Markdown](https://developers.notion.com/reference/retrieve-page-markdown)
+
+Neither page-content endpoint is needed if all task information is stored in database properties.
+
+### About your gallery view
+
+A gallery is a database view, not a different type of stored task. The simplest approach is to query its underlying data source and reproduce the weekly filter in the request.
+
+If you specifically need the gallery view’s own configured filters and sorting, the current API also provides:
+
+```text
+POST /v1/views/{view_id}/queries
+```
+
+This executes that view’s query. [Create a view query](https://developers.notion.com/reference/create-view-query)
+
+I recommend beginning with the data-source query because it maps most directly to your `Task` objects.
+
+## Proposed learning sequence
+
+After you approve:
+
+1. Create an internal Notion connection with read-content capability.
+2. Grant it access to the weekly database.
+3. Store its token in an environment variable.
+4. Create a small, separate test file—not modify `main.py`.
+5. Retrieve the database and print only its basic metadata.
+6. Locate its `data_source_id`.
+7. Retrieve the data-source schema and identify your exact property names and types.
+8. Query one page and inspect its JSON structure.
+9. Only later convert query results into `Task` objects.
+
+The first coded test should only verify authentication and access. It should not yet change `app.tasks`, add refresh behavior, or update Notion. I’ll wait for your approval before writing any code.

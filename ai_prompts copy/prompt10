@@ -1,0 +1,223 @@
+Prompt to Codex:
+
+Here is the next steps I want to pursue. Walk me through how each portion work conceptually (if the content involving API connection becomes too complex)
+
+1. Implement printWeeklyPages(queryData).
+2. Use Name and Week Start to identify the correct weekly page.
+3. Retrieve that page’s child blocks.
+4. Convert its to_do blocks into Task objects.
+
+
+Response:
+The four steps form a clean pipeline:
+
+```text
+Query weekly gallery
+        ↓
+Find this week’s page
+        ↓
+Retrieve blocks inside that page
+        ↓
+Convert to-do blocks into Task objects
+        ↓
+app.tasks
+        ↓
+Existing View and Controller
+```
+
+No files have been changed yet.
+
+### 1. `printWeeklyPages(queryData)`
+
+Purpose: inspect the weekly pages returned by `queryDataSource` and confirm their names, dates, and IDs.
+
+Notion’s response has this general structure:
+
+```text
+queryData
+└── results
+    ├── weekly page
+    │   ├── id
+    │   └── properties
+    │       ├── Name
+    │       └── Week Start
+    └── weekly page
+```
+
+Conceptual pseudocode:
+
+```text
+get the results list from queryData
+
+for every page:
+    get its properties
+    get the Name title pieces
+    combine the pieces into one name
+    get the Week Start date
+    print the name, date, and page ID
+```
+
+Notion represents a title as a list because it may contain multiple differently formatted text pieces. That is why we need a loop to combine their `plain_text` values.
+
+This is a debugging function. It helps us understand the response but will not be part of the CMU Graphics View.
+
+### 2. Identify the correct weekly page
+
+We should use `Week Start` as the main identifier. Names are helpful for humans, but users can rename them.
+
+A simple function could receive a target date such as:
+
+```text
+2026-11-23
+```
+
+Then search the query results:
+
+```text
+function findWeeklyPage(queryData, targetWeekStart):
+    for every page:
+        get its Week Start property
+
+        if the property has a date:
+            get its start value
+
+            if start equals targetWeekStart:
+                return this page
+
+    return None
+```
+
+Returning `None` safely represents “no matching weekly page.”
+
+For the first test, we can manually provide a known week-start string. Later, Python can calculate the current Monday with `date.today()` and `timedelta`. This keeps the API work and date calculation separate while testing.
+
+We could also send a Notion query filter so Notion returns only the matching page. However, initially filtering with a Python loop is easier to understand and debug.
+
+### 3. Retrieve the weekly page’s child blocks
+
+Once we find the page, we take its `id` and send another GET request:
+
+```text
+GET /v1/blocks/{page_id}/children
+```
+
+This request asks, “What content blocks are directly inside this page?” [Notion block-children endpoint](https://developers.notion.com/reference/get-block-children)
+
+The function will resemble `retrieveDataSource`:
+
+```text
+function retrieveBlockChildren(token, pageId):
+    construct the block-children URL
+    add authorization and version headers
+    send a GET request
+    decode the response
+    convert JSON into a dictionary
+    return that dictionary
+```
+
+The response’s `results` list can contain many block types:
+
+```text
+heading
+paragraph
+to_do
+divider
+bulleted_list_item
+```
+
+At first, we will look only at blocks whose type is `to_do`.
+
+Two later complications are possible:
+
+- Notion may paginate a very long list of blocks.
+- To-do blocks nested inside toggles or columns are not direct children.
+
+For a simple first version, we should retrieve only the first response page and directly contained to-do blocks. Pagination and nested blocks can be treated as advanced API boilerplate if they become necessary.
+
+### 4. Convert `to_do` blocks into `Task` objects
+
+A simplified Notion to-do block looks conceptually like:
+
+```python
+{
+    'id': 'block-id',
+    'type': 'to_do',
+    'to_do': {
+        'rich_text': [
+            {'plain_text': 'Finish term project'}
+        ],
+        'checked': False
+    }
+}
+```
+
+The conversion logic is ordinary Python:
+
+```text
+create an empty tasks list
+
+for every block:
+    if its type is to_do:
+        combine its rich-text pieces into a title
+        read its checked Boolean
+
+        if the title is not empty:
+            create Task(title, checked)
+            add it to the tasks list
+
+return tasks
+```
+
+That maps directly to your existing constructor:
+
+```python
+Task(title, isCompleted)
+```
+
+For example:
+
+```text
+Notion plain_text → task.title
+Notion checked    → task.isCompleted
+```
+
+Your `Task` class currently has exactly the attributes required for read-only integration. We do not need to add a Notion block ID yet. That would only become necessary when implementing two-way synchronization.
+
+### How it connects to MVC
+
+The final Model update will conceptually be:
+
+```python
+app.tasks = tasksFromNotion
+```
+
+After that:
+
+- The Model stores the new `Task` objects.
+- The View already reads `task.title` and `task.isCompleted`.
+- The Controller already calls `task.toggleCompleted()`.
+- The existing ordering, wrapping, progress bar, and empty-list behavior should continue working.
+
+Initially, checkbox clicks will change only the local Python objects. They will not update Notion until a later synchronization stage.
+
+### What may be API-exempt boilerplate
+
+You should understand the purpose of these parts, but their exact syntax could reasonably be documented as API boilerplate:
+
+- Authorization headers
+- `urllib.request.Request`
+- Encoding and decoding HTTPS data
+- JSON request and response conversion
+- Pagination cursors
+- Recursively retrieving nested blocks
+
+The loops, conditionals, dictionaries, date comparison, and `Task` construction should remain fully understandable 15-112 code.
+
+The safest implementation order is:
+
+1. Add and test `printWeeklyPages`.
+2. Add and test `findWeeklyPage`.
+3. Add and test `retrieveBlockChildren`.
+4. Initially print the returned block types.
+5. Add `toDoBlocksToTasks`.
+6. Only then connect the resulting list to `app.tasks`.

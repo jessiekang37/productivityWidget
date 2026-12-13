@@ -1,0 +1,271 @@
+Prompt to Codex:
+
+Now help me improve how long task titles are displayed.
+
+Requirements:
+- Titles should wrap onto multiple lines instead of extending outside the widget.
+- Checkboxes should remain aligned with their corresponding tasks.
+- Longer titles should create taller task rows.
+- Rows must not overlap.
+- Clicking a checkbox must still toggle the correct Task object.
+- The layout should work with reordered tasks and Show More / Show Less.
+- Preserve the existing visual design.
+Before editing:
+1. Explain a simple word-wrapping algorithm using strings, lists, and loops.
+2. Explain how to calculate each task row's height.
+3. Explain how to calculate the next row's Y-coordinate.
+4. Explain how the View and Controller can use the same layout information.
+5. Explain how to handle text that cannot fit within the available vertical space.
+Use only 15-112 concepts and CMU Graphics.
+
+It is ok if we need to adjust the 5 task display number if it means fitting in a longer titled task
+
+Avoid external text-layout libraries and advanced abstractions.
+
+Show me how to Implement in small steps. Do not commit or push.
+
+
+
+Response:
+
+I inspected the current code without modifying it. Right now, every task assumes one text line and a fixed `TASK_SPACING`. Show More/Show Less is not implemented yet, so we should make the new layout reusable for that future state.
+
+## 1. Simple word wrapping
+
+CMU Graphics does not provide simple text-width measurement, so we can use an approximate maximum number of characters per line.
+
+The algorithm would:
+
+1. Split the title into words.
+2. Start with an empty current line.
+3. Try adding each word.
+4. If the result fits, keep it.
+5. If it does not fit, save the current line and begin another.
+6. Return the list of lines.
+
+Pseudocode:
+
+```text
+words = split title at spaces
+lines = empty list
+currentLine = empty string
+
+for every word:
+    make a test line by adding the word
+
+    if test line is short enough:
+        currentLine = test line
+    else:
+        add currentLine to lines
+        currentLine = word
+
+add the final currentLine to lines
+```
+
+A simple function could eventually look like:
+
+```python
+def wrapTaskTitle(title, maxCharacters):
+    words = title.split()
+    lines = []
+    currentLine = ''
+
+    for word in words:
+        if currentLine == '':
+            testLine = word
+        else:
+            testLine = currentLine + ' ' + word
+
+        if len(testLine) <= maxCharacters:
+            currentLine = testLine
+        else:
+            if currentLine != '':
+                lines.append(currentLine)
+            currentLine = word
+
+    if currentLine != '':
+        lines.append(currentLine)
+
+    return lines
+```
+
+We will also need a small case for a single word longer than `maxCharacters`, such as a long URL. That word can be divided into character-sized pieces using string slicing.
+
+Because Roboto is a proportional font, character count is only an approximation. We can start around 35–38 characters and adjust visually.
+
+## 2. Calculating row height
+
+Useful constants would be approximately:
+
+```python
+TASK_LINE_HEIGHT = 16
+TASK_ROW_GAP = 8
+TASK_AREA_TOP = 117
+TASK_AREA_BOTTOM = 262
+```
+
+For a title containing three wrapped lines:
+
+```python
+textHeight = 3 * TASK_LINE_HEIGHT
+```
+
+The row must be at least as tall as the checkbox:
+
+```python
+contentHeight = max(textHeight, CHECKBOX_SIZE)
+rowHeight = contentHeight + TASK_ROW_GAP
+```
+
+Examples:
+
+| Lines | Text height | Row height |
+|---:|---:|---:|
+| 1 | 16 | 24 |
+| 2 | 32 | 40 |
+| 3 | 48 | 56 |
+
+The checkbox should align with the first text line. That retains the current design and makes it obvious which checkbox belongs to the title.
+
+## 3. Calculating the next row position
+
+Instead of this fixed calculation:
+
+```python
+rowY = TASK_START_Y + i * TASK_SPACING
+```
+
+we will keep a changing `currentTop`:
+
+```python
+currentTop = TASK_AREA_TOP
+```
+
+For each task:
+
+```python
+firstLineY = currentTop + TASK_LINE_HEIGHT / 2
+checkboxY = firstLineY
+```
+
+After calculating and storing the row:
+
+```python
+currentTop += rowHeight
+```
+
+A two-line task therefore pushes the next task down farther than a one-line task. No rows overlap because each next position depends on the previous row’s actual height.
+
+## 4. Sharing layout between View and Controller
+
+The most important change is to calculate the layout in one helper, rather than separately in drawing and clicking.
+
+Conceptually:
+
+```python
+def getTaskLayout(app):
+    displayTasks = getTasksInDisplayOrder(app.tasks)
+    layout = []
+    currentTop = TASK_AREA_TOP
+
+    for task in displayTasks:
+        lines = wrapTaskTitle(task.title, MAX_CHARACTERS)
+        rowHeight = ...
+        checkboxY = ...
+
+        layout.append([task, lines, currentTop, checkboxY])
+        currentTop += rowHeight
+
+    return layout
+```
+
+Each layout entry contains:
+
+```text
+Task object
+wrapped title lines
+row’s top coordinate
+checkbox center Y-coordinate
+```
+
+The View would use it like this:
+
+```python
+for row in getTaskLayout(app):
+    task = row[0]
+    lines = row[1]
+    rowTop = row[2]
+    checkboxY = row[3]
+
+    drawCheckbox(task.isCompleted, checkboxY)
+    # Draw every line in lines.
+```
+
+The Controller would use the same layout:
+
+```python
+for row in getTaskLayout(app):
+    task = row[0]
+    checkboxY = row[3]
+
+    # Check whether this checkbox was clicked.
+    # If so:
+    task.toggleCompleted()
+```
+
+Because `task` is the original `Task` object, toggling it still updates the object stored in `app.tasks`.
+
+This remains correct when tasks reorder: both the View and Controller call `getTaskLayout`, so they see the same display order and positions.
+
+For future Show More/Show Less behavior, the layout helper can first choose how many reordered tasks to consider:
+
+```python
+if app.showMore:
+    taskLimit = len(displayTasks)
+else:
+    taskLimit = MAX_VISIBLE_TASKS
+```
+
+It would still stop when it reaches the available vertical boundary.
+
+## 5. Handling insufficient vertical space
+
+Before adding a row, check its bottom:
+
+```python
+rowBottom = currentTop + rowHeight
+```
+
+If it exceeds `TASK_AREA_BOTTOM`, do not add that task’s row:
+
+```python
+if rowBottom > TASK_AREA_BOTTOM:
+    break
+```
+
+This means the number of visible tasks becomes dynamic. Five short tasks may fit, while only three tasks may fit when some titles wrap.
+
+If the first task itself has too many lines to fit:
+
+1. Calculate how many lines can fit.
+2. Keep only that many lines.
+3. Add `...` to the final visible line.
+
+We should also reserve room for a future Show More button when hidden tasks remain. With a fixed 480-pixel widget and a visible Calendar section, Show More cannot display unlimited tasks at once. It can either:
+
+- Display additional tasks only when space is available, or
+- Eventually use pages/scrolling.
+
+The first option is much simpler and stays within current 15-112 concepts.
+
+## Small implementation steps
+
+I recommend implementing and testing this in five separate changes:
+
+1. Add `wrapTaskTitle` and test it with printed titles—no UI changes.
+2. Update `drawTaskRow` to draw a supplied list of lines.
+3. Add `getTaskLayout` to calculate variable row heights.
+4. Change both `drawTaskSection` and `onMousePress` to use that shared layout.
+5. Add vertical clipping and prepare a hidden-task flag for Show More/Show Less.
+
+Step 1 is isolated and easy to verify before we alter any drawing or clicking behavior. No files have been changed, committed, or pushed.

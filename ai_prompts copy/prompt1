@@ -1,0 +1,218 @@
+###############################################
+Prompt to Codex: 
+
+I am building a 15-112 term project using Python and CMU Graphics.
+
+The project is a compact desktop productivity widget that displays today's Notion tasks and upcoming Google Calendar events.
+
+Please review my existing project structure and AGENTS.md.
+
+For now, DO NOT modify any files or write implementation code.
+
+Help me design a simple architecture using MVC and object-oriented programming, following 15-112 conventions.
+
+Explain:
+1. What information belongs in the Model.
+2. What the View should draw.
+3. What the Controller should handle.
+4. Which classes would be useful and why.
+5. How we can separate the external API integrations from the main application.
+
+Keep the design simple and avoid advanced Python concepts or external libraries unless necessary.
+
+I want to understand and approve the architecture before implementing anything.
+
+Response:
+
+I reviewed the current repository and `AGENTS.md`. No files were modified.
+
+The project is still a starter:
+
+- `main.py` contains only the placeholder print statement.
+- `readme`, `citations`, `time_log`, and `video_link` use the course-provided templates.
+- `ai_prompts/` is ready for the required AI interaction records.
+- `AGENTS.md` emphasizes simple MVC, understandable code, small changes, and accurate documentation.
+
+A good architecture is to build the interface with sample data first, then connect Notion and Google Calendar after the widget works.
+
+## Simple MVC design
+
+```text
+Notion service ──┐
+                 ├──> Model ──> View
+Calendar service ┘       ↑
+                         │
+                     Controller
+```
+
+External services produce ordinary `Task` and `CalendarEvent` objects. The rest of the program does not need to understand JSON, HTTP requests, access tokens, or API-specific field names.
+
+### 1. Model
+
+The Model contains the application’s information and state. It should not draw anything.
+
+Useful Model information includes:
+
+- A list of today’s Notion tasks
+- A list of upcoming calendar events
+- Whether data is currently loading
+- An error message, if an API request fails
+- The last refresh time
+- Which task or event is selected, if selection is supported
+- Display preferences such as whether completed tasks are shown
+
+Individual task information might include:
+
+- Title
+- Due date
+- Completion status
+- Notion page ID or URL
+
+Individual event information might include:
+
+- Title
+- Start and end times
+- Location or meeting link
+- Calendar event ID
+
+Passwords, API tokens, drawing colors, and button coordinates do not belong in the Model.
+
+### 2. View
+
+The View should only display the current Model state using CMU Graphics drawing commands.
+
+It could draw:
+
+- A compact widget background
+- A header with today’s date
+- A “Today’s Tasks” section
+- Checkboxes and task titles
+- An “Upcoming Events” section
+- Event times and titles
+- A refresh button
+- Loading or error messages
+- The last refresh time
+
+The View should not fetch API data, change completion status, or decide what happens when a button is clicked. Its job is to look at the Model and draw it.
+
+For CMU Graphics, this will likely be handled by `redrawAll(app)` plus small drawing helper functions such as conceptual helpers for the header, task list, event list, and refresh button.
+
+### 3. Controller
+
+The Controller responds to input and updates the Model.
+
+Its responsibilities could include:
+
+- Creating the initial Model when the app starts
+- Detecting refresh-button clicks
+- Detecting task-checkbox clicks
+- Updating the selected task or event
+- Requesting new data from the API services
+- Handling keyboard shortcuts, if added
+- Periodically refreshing data through `onStep`
+- Converting API failures into a simple Model error message
+
+In CMU Graphics, the main Controller callbacks would likely be:
+
+- `onAppStart(app)`
+- `onMousePress(app, mouseX, mouseY)`
+- `onKeyPress(app, key)`
+- Possibly `onStep(app)`
+
+The important rule is that input callbacks change state; `redrawAll` displays that state.
+
+## 4. Useful classes
+
+I recommend starting with only three data classes in the application itself.
+
+### `Task`
+
+Represents one task independently of Notion.
+
+Possible information:
+
+- `title`
+- `dueDate`
+- `isCompleted`
+- `taskId`
+- `url`
+
+This prevents the View from working directly with complicated Notion JSON.
+
+### `CalendarEvent`
+
+Represents one event independently of Google Calendar.
+
+Possible information:
+
+- `title`
+- `startTime`
+- `endTime`
+- `location`
+- `eventId`
+
+This gives every event the same understandable structure.
+
+### `DashboardModel`
+
+Stores the widget’s overall state:
+
+- `tasks`
+- `events`
+- `isLoading`
+- `errorMessage`
+- `lastRefreshTime`
+- Any selection or display settings
+
+This object could be stored as `app.model`. That preserves the familiar CMU Graphics `app` convention while keeping application data organized.
+
+I would not add inheritance, abstract base classes, decorators, or a large class hierarchy. They would add complexity without helping this project.
+
+## 5. Separating API integrations
+
+The external integrations should be isolated from the interface and Model logic. A simple eventual file structure would be:
+
+```text
+main.py
+models.py
+notion_service.py
+calendar_service.py
+mock_data.py
+```
+
+Their purposes would be:
+
+| File | Responsibility |
+|---|---|
+| `main.py` | CMU Graphics callbacks, controller logic, and drawing |
+| `models.py` | `Task`, `CalendarEvent`, and `DashboardModel` |
+| `notion_service.py` | Authentication, Notion requests, and conversion into `Task` objects |
+| `calendar_service.py` | Authentication, Google requests, and conversion into `CalendarEvent` objects |
+| `mock_data.py` | Sample tasks and events used before the APIs are connected |
+
+The key boundary should look conceptually like this:
+
+```text
+Notion response → notion service → list of Task objects
+Google response → calendar service → list of CalendarEvent objects
+```
+
+`main.py` should ask each service for data without knowing the request URLs or JSON structure.
+
+API credentials should not be placed directly in `main.py` or committed to Git. We can decide on the simplest course-appropriate authentication method before adding libraries. Google Calendar authentication will probably require an approved external package; that choice should be discussed before installation.
+
+## Suggested implementation order
+
+1. Define the three simple classes.
+2. Create sample tasks and events.
+3. Build the static CMU Graphics View.
+4. Add mouse and keyboard Controller behavior.
+5. Add loading and error states.
+6. Connect the Notion service.
+7. Connect the Google Calendar service.
+8. Add periodic refresh only if needed.
+
+This order keeps API and authentication complexity from interfering with the core MVC design.
+
+One documentation note: because `AGENTS.md` requires AI prompts and responses to be recorded, this conversation should eventually be appended to `ai_prompts`, and any implemented AI contribution should be added to `citations`. I did not do that now because you explicitly requested no file modifications. The unfinished November 21 `time_log` entry should only be completed using your actual end time and duration.
+###############################################

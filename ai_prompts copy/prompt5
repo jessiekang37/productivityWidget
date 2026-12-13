@@ -1,0 +1,160 @@
+Prompt to Codex:
+Let's implement some improvements: task states and ordering.
+
+Requirements:
+- Handle an empty app.tasks list safely.
+- Display "All caught up!" when there are no tasks or all tasks are completed.
+- Keep the upcoming Calendar section visible.
+- Display incomplete tasks before completed tasks.
+- Preserve the original order of tasks within each completion group.
+- Do not permanently change the order of app.tasks unless necessary.
+- Keep existing checkbox interactions working.
+
+Before editing, explain how you will:
+1. Count completed tasks safely.
+2. Determine whether all tasks are completed.
+3. Create a display order without losing the original Task objects.
+4. Ensure mouse clicks toggle the correct object after reordering.
+
+Please use simple loops, lists, conditionals, and the existing Task class.
+
+Implement only this improvement after my approval. Do not modify unrelated code, commit, or push.
+
+
+Response:
+No files have been modified. Here is the proposed implementation.
+
+## 1. Count completed tasks safely
+
+`getCompletedCount` is already safe for an empty list:
+
+```python
+def getCompletedCount(tasks):
+    completedCount = 0
+    for task in tasks:
+        if task.isCompleted:
+            completedCount += 1
+    return completedCount
+```
+
+If `tasks` is empty, the loop runs zero times and returns `0`.
+
+The unsafe part is division in `drawProgressBar`:
+
+```python
+progress = completedCount / taskCount
+```
+
+I’ll replace it with:
+
+```python
+if taskCount == 0:
+    progress = 0
+else:
+    progress = completedCount / taskCount
+```
+
+This prevents division by zero.
+
+## 2. Determine whether everything is completed
+
+The condition will be:
+
+```python
+allCompleted = (taskCount == 0 or completedCount == taskCount)
+```
+
+This is true when:
+
+- There are no tasks.
+- Every existing task is completed.
+
+For an empty list, “All caught up!” will appear in the task area. If all tasks are completed, the completed rows will remain visible and clickable, while the progress text will say “All caught up!”
+
+Keeping completed rows visible means you can still uncheck one.
+
+## 3. Create a display order
+
+I’ll add a helper using two ordinary lists:
+
+```python
+def getTasksInDisplayOrder(tasks):
+    incompleteTasks = []
+    completedTasks = []
+
+    for task in tasks:
+        if task.isCompleted:
+            completedTasks.append(task)
+        else:
+            incompleteTasks.append(task)
+
+    return incompleteTasks + completedTasks
+```
+
+Suppose `app.tasks` is:
+
+```text
+completed A
+incomplete B
+completed C
+incomplete D
+```
+
+The returned display list will be:
+
+```text
+incomplete B
+incomplete D
+completed A
+completed C
+```
+
+The order within each group remains unchanged.
+
+This does not sort or modify `app.tasks`. It creates a new list containing references to the same `Task` objects.
+
+## 4. Keep clicks connected to the correct task
+
+The View will draw from:
+
+```python
+displayTasks = getTasksInDisplayOrder(app.tasks)
+```
+
+The Controller must calculate the same display list:
+
+```python
+displayTasks = getTasksInDisplayOrder(app.tasks)
+```
+
+When a checkbox is clicked, it will call:
+
+```python
+displayTasks[i].toggleCompleted()
+```
+
+Although `displayTasks` is a new list, its items are the original objects from `app.tasks`. Toggling one changes the same object stored in `app.tasks`.
+
+On the next redraw, that task may move between the incomplete and completed groups. That movement is intentional.
+
+Both drawing and clicking will continue to limit themselves to:
+
+```python
+MAX_VISIBLE_TASKS
+```
+
+Incomplete tasks will therefore receive the available visible rows before completed tasks. The progress bar will continue to count every task, including tasks beyond the visible limit.
+
+## Empty-state layout
+
+When `app.tasks` is empty:
+
+- “All caught up!” appears at the first task-row position.
+- No checkbox rows are drawn.
+- The progress value is zero, avoiding an error.
+- `onMousePress` loops zero times, so it does nothing safely.
+- `drawEventSection` still runs normally, keeping the Calendar section visible.
+
+One related issue already exists in `onAppStart`: it removes empty-title tasks while looping over `app.tasks`, which can skip consecutive empty tasks. I will leave that untouched because you requested only task states and ordering.
+
+I’m ready to implement only the changes described above after your approval.

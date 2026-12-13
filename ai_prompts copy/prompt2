@@ -1,0 +1,131 @@
+Prompt to Codex: 
+
+I approve the overall MVC architecture, with a few adjustments:
+1. Include an isCollapsed boolean in the application model.
+2. Start with only the attributes we need for each class.
+3. Do not create Notion or Google Calendar service files yet.
+4. Build the static CMU Graphics interface before implementing the classes.
+For our next step, I want to create the initial static widget UI using CMU Graphics.
+
+Requirements:
+- 360 × 480 canvas
+- A header displaying today's date 
+- A section for today's tasks
+- A section for upcoming calendar events
+- Placeholder refresh and collapse buttons
+- A consistent, polished visual design
+IMPORTANT:
+- First explain the necessary CMU Graphics functions and MVC structure.
+- Do not modify any files until I explicitly approve the implementation.
+- Use only 15-112 concepts and CMU Graphics.
+- Do not use additional graphics libraries.
+- Keep the code simple and readable.
+- Do not commit or push to GitHub.
+After explaining the approach, wait for my approval before writing code.
+
+I've attached the simple bare bone wireframes that I created on Figma. Let's tackle the expanded case first.
+
+
+Response:
+I’ll treat the Figma wireframes strictly as visual references. No files have been modified.
+
+For the first implementation, we can build only the expanded 360 × 480 interface. The refresh and collapse controls will be visible placeholders but will not respond to clicks yet.
+
+## Necessary CMU Graphics structure
+
+### `runApp(width=360, height=480)`
+
+Starts the CMU Graphics application and fixes the canvas at the required size.
+
+### `onAppStart(app)`
+
+Initializes the small amount of Model state needed for this static version:
+
+- `app.isCollapsed = False`
+- Today’s formatted date
+- Simple placeholder task information
+- Simple placeholder event information
+
+We will not create `Task`, `CalendarEvent`, or `DashboardModel` classes yet. The placeholder information can use basic lists until the static design is approved.
+
+Python’s built-in `datetime` module can provide the actual date. It is part of Python, not an additional graphics library.
+
+### `redrawAll(app)`
+
+Acts as the View. It reads the current state and draws the widget using CMU Graphics commands.
+
+It will call small drawing helpers so that one function does not become cluttered:
+
+- `drawHeader(app)`
+- `drawTaskSection(app)`
+- `drawTaskRow(...)`
+- `drawEventSection(app)`
+- `drawEventCard(...)`
+- `drawPlaceholderButton(...)`
+
+These are ordinary functions, not additional classes.
+
+### Drawing functions
+
+The interface only needs basic CMU Graphics operations:
+
+- `drawRect` for the background, cards, buttons, checkboxes, and progress bar
+- `drawLabel` for dates, headings, tasks, event names, and times
+- `drawLine` for completed-task strikethroughs or subtle dividers
+
+Rounded corners can be made with the `radius` argument of `drawRect`. No images or other graphics libraries are necessary.
+
+### Controller callbacks
+
+For this static stage, there does not need to be an `onMousePress` function because the buttons are placeholders.
+
+Later, the Controller will use `onMousePress` to:
+
+- Set `app.isCollapsed`
+- Refresh data
+- Toggle task completion
+
+Leaving those behaviors out now keeps this step focused on appearance.
+
+## MVC for this stage
+
+The temporary structure will be:
+
+| MVC part | Static UI responsibility |
+|---|---|
+| Model | `isCollapsed`, today’s date, and placeholder display data stored on `app` |
+| View | All drawing functions, called from `redrawAll` |
+| Controller | `onAppStart`; mouse handling comes later |
+
+The View will not change application data. Even though we are delaying the classes, the static interface will still respect the basic MVC separation.
+
+## Proposed expanded design
+
+I would preserve the clean, rounded appearance of your expanded Figma design while making the two sections and buttons more explicit.
+
+- Soft gray-blue canvas background
+- One white rounded widget card with consistent outer margins
+- Date at the upper left
+- Small rounded “Refresh” and “Collapse” buttons at the upper right
+- “Today’s tasks” heading
+- Four or five placeholder task rows with square checkboxes
+- Blue checks and gray strikethroughs for completed tasks
+- A thin progress bar beneath the tasks
+- “Upcoming events” heading
+- One blue rounded event card with a title and time
+- Consistent left alignment and spacing throughout
+
+A restrained palette would be:
+
+- Background: light gray-blue
+- Main card: white
+- Primary text: dark charcoal
+- Secondary text: medium gray
+- Accent: the medium blue from your Figma design
+- Completed tasks: muted gray
+
+I would use text labels for the placeholder buttons instead of Unicode icons. Text such as “Refresh” and “Collapse” is more reliable across CMU Graphics environments and immediately understandable.
+
+The first code change, after approval, would only replace the placeholder in `main.py` with this static expanded interface. It would not create service files, API connections, custom classes, or button behavior. I will also leave Git untouched.
+
+I’m ready to implement this approach once you approve it.

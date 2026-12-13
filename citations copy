@@ -1,0 +1,66 @@
+Place your citations here
+
+###############################################
+Source: OpenAI Codex
+Description: I used Codex to implement the initial static CMU Graphics interface in main.py. Codex helped organize the program into MVC-style application state and short drawing functions for the header, sample tasks, progress bar, event card, and placeholder buttons.
+###############################################
+Source: Notion API Documentation — Introduction
+URL: https://developers.notion.com/reference/intro
+Description: Used to understand Notion HTTPS requests, Bearer authentication, the Notion-Version header, JSON request bodies, and general API response conventions.
+###############################################
+Source: Notion API Documentation — Query a Data Source
+URL: https://developers.notion.com/reference/query-a-data-source
+Description: Used for the POST request that queries the weekly gallery data source and returns its weekly pages.
+###############################################
+Source: Notion API Documentation — Retrieve Block Children
+URL: https://developers.notion.com/reference/get-block-children
+Description: Used for the GET request that retrieves the paragraph and to-do blocks contained inside the matching weekly page.
+###############################################
+Source: Notion API Documentation — Pagination
+URL: https://developers.notion.com/reference/pagination
+Description: Used to implement cursor-based pagination with results, has_more, next_cursor, and start_cursor for both data-source pages and page blocks.
+###############################################
+Source: OpenAI Codex
+Location: notion_service.py — queryDataSource and retrieveBlockChildren
+Description: Codex primarily wrote the cursor-based pagination code in these functions. This includes collecting results across multiple API responses, checking has_more, reading next_cursor, sending start_cursor in the next POST request, using urllib.parse.urlencode to add start_cursor to later GET request URLs, and preserving the original result order. I reviewed the comments and tested that the service still returned my Notion tasks correctly.
+###############################################
+Source: OpenAI Codex
+Description: loadTasksFromNotion - the parts that handle errors are written/copied from Codex so that errors would display correctly.
+###############################################
+Source: OpenAI Codex
+Location: notion_service.py — updateToDoCompleted
+Description: Codex explained the Notion block-update process and provided the model for the PATCH request. This included constructing the block URL, adding authorization and API-version headers, encoding the to_do checked value as JSON, sending the request with urllib, and decoding Notion’s response. I reviewed the function and added comments explaining each step.
+###############################################
+Source: Notion API Documentation — Update a Block
+URL: https://developers.notion.com/reference/update-a-block
+Description: Used to verify the PATCH endpoint for updating a to-do block, the to_do checked request-body format, required headers, update-content permission, and possible API errors.
+###############################################
+###############################################
+Source: Google Calendar API Documentation — Python Quickstart
+URL: https://developers.google.com/workspace/calendar/api/quickstart/python
+Description: Used to configure the Google Calendar API for Python, identify the required Google client libraries, understand the desktop authorization flow, build the Calendar v3 service, and request upcoming events from the primary calendar.
+###############################################
+Source: Google Identity Documentation — OAuth 2.0 for Desktop Apps
+URL: https://developers.google.com/identity/protocols/oauth2/native-app
+Description: Used to understand desktop OAuth authentication, browser-based user consent, local redirect handling, access and refresh tokens, and secure authorization practices for installed applications.
+###############################################
+Source: Google Calendar API Documentation — Authorization Scopes
+URL: https://developers.google.com/workspace/calendar/api/auth
+Description: Used to select the calendar.events.readonly scope so the widget can view calendar events without permission to create, edit, or delete them.
+###############################################
+Source: Google Workspace Documentation — Configure OAuth Consent
+URL: https://developers.google.com/workspace/guides/configure-oauth-consent
+Description: Used to configure the OAuth consent screen, testing audience, test users, and read-only Calendar scope in Google Auth Platform.
+###############################################
+Source: Google Identity Documentation — OAuth 2.0 Best Practices
+URL: https://developers.google.com/identity/protocols/oauth2/resources/best-practices
+Description: Used to determine how the downloaded client credentials and generated user token should be stored securely outside the Git repository.
+###############################################
+Source: OpenAI Codex
+Location: google_calendar_test.py and google_calendar_service.py
+Description: Codex provided step-by-step guidance and model code for the Google Calendar desktop OAuth flow, saved-token loading and refreshing, Calendar service construction, upcoming-event requests, handling timed and all-day event fields, and separating reusable API logic into a service module. I created the files, added comments, reviewed each section, and tested authentication and event retrieval with my own Google account.
+###############################################
+Source: OpenAI Codex
+Location: main.py — Google Calendar imports and formatCalendarEventTime
+Description: Codex explained and provided model code for importing Calendar-specific errors and converting Google ISO date/time values into readable widget text. This included separate handling for timed events, all-day events, and missing values. I reviewed the formatting logic before adding it.
+###############################################

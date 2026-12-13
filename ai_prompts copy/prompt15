@@ -1,0 +1,53 @@
+Prompt to Codex:
+
+Picking up where we left off, let's tackle the feature where we should have a two-way update between the widget and the notion site in terms of checking tasks off.
+
+Response:
+The refresh handler looks correct. Next is two-way checkbox updating.
+
+### Step 1: Add a Notion update helper
+
+Create a function in `notion_service.py` with this responsibility:
+
+```text
+updateToDoCompleted(notionToken, blockId, isCompleted)
+```
+
+It will send:
+
+```text
+PATCH https://api.notion.com/v1/blocks/{blockId}
+```
+
+with this JSON body:
+
+```python
+{
+    'to_do': {
+        'checked': isCompleted
+    }
+}
+```
+
+Pseudocode:
+
+```text
+build the URL using blockId
+create the authorization, version, and content-type headers
+convert the dictionary body to JSON bytes
+create an urllib request using method PATCH
+open the request
+```
+
+`PATCH` means “change part of this existing block.” We only provide `checked`, so the task’s title and other data remain unchanged. Notion confirms that this endpoint accepts `checked` for a `to_do` block; your existing `2026-03-11` API version remains supported. The integration must have **Update content** permission. [Notion: Update a block](https://developers.notion.com/reference/update-a-block)
+
+After that, we’ll connect it to `onMousePress` using this safer order:
+
+```text
+calculate the desired new checkbox value
+ask Notion to save it
+only toggle the local Task if Notion succeeds
+handle an HTTP or connection error if it fails
+```
+
+Start by writing `updateToDoCompleted` near the other request functions in `notion_service.py`, following the same `urllib.request.Request` pattern. Send me the function when you’re ready, and I’ll review it before we connect it to the checkbox.

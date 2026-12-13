@@ -1,0 +1,132 @@
+Prompt to Codex: 
+I approve the static UI implementation plan we discussed.
+
+
+
+Let's implement the first version of my 15-112 productivity widget.
+
+
+
+**Requirements:**
+
+- Use Python and CMU Graphics with MVC.
+- Use a 360 × 480 canvas.
+- Follow my Figma wireframe as the visual reference.
+- Create a header showing today's date and "Today's Focus".
+- Display 4 sample tasks with checkboxes.
+- Display a progress bar showing completed tasks.
+- Display one sample upcoming calendar event.
+- Include visible Refresh and Collapse buttons, but do not implement their functionality yet.
+
+**Implementation rules:**
+
+1. Only modify `main.py` for application code.
+2. Use `onAppStart(app)` to initialize sample data.
+3. Use `redrawAll(app)` and simple drawing helper functions for the interface.
+4. Use only CMU Graphics drawing functions and concepts from 15-112.
+5. Do not create classes, API connections, or mouse interactions yet.
+6. Keep functions short, readable, and easy to explain.
+7. Do not add any external libraries.
+8. Do not commit or push to GitHub.
+
+**Learning requirement:**\
+Before editing, briefly explain the functions and data structures you plan to use. Then implement only this static UI.
+
+
+
+After implementation:
+
+- Explain every function and how they work together.
+- Identify any new syntax or concepts I should understand.
+- Tell me how to run the program.
+- Suggest 3 simple tests I can perform.
+
+Please also help prepare accurate AI prompt/citation documentation without inventing time-log entries.
+
+Response:
+Implemented the static expanded widget in [main.py](/Users/jessiekang/Desktop/15-112/jessieka-15-112-f26-term-project/main.py:1).
+
+It includes:
+
+- 360 × 480 canvas
+- Today’s actual date
+- “Today’s Focus” header
+- Four sample tasks and checkboxes
+- Automatically calculated completion progress
+- One upcoming event
+- Visible, nonfunctional Refresh and Collapse buttons
+- `app.isCollapsed = False` for future use
+
+No classes, APIs, mouse interactions, external libraries, commits, or pushes were added. Python syntax and the CMU Graphics import both passed validation.
+
+## How the functions work
+
+- `onAppStart(app)` initializes the Model: date, collapsed state, sample task dictionaries, and event information.
+- `drawButton(...)` draws either placeholder header button.
+- `drawHeader(app)` draws the title, date, buttons, and divider.
+- `drawCheckbox(...)` draws an empty checkbox or a blue checked box.
+- `drawTaskRow(...)` draws one task and applies muted text and strikethrough when completed.
+- `getCompletedCount(...)` loops over the tasks and counts completed ones.
+- `drawProgressBar(app)` calculates the completed fraction and uses it to determine the blue bar’s width.
+- `drawTaskSection(app)` draws the heading and loops over all four tasks.
+- `drawEventSection(app)` draws the upcoming-event heading and blue event card.
+- `redrawAll(app)` is the View’s main function. It draws the background and calls the other drawing helpers.
+- `runApp(...)` starts CMU Graphics with the required dimensions.
+
+For this initial MVC structure:
+
+- Model: attributes initialized on `app`
+- View: `redrawAll` and all drawing helpers
+- Controller: `onAppStart`; interaction callbacks come later
+
+## New concepts to understand
+
+- A dictionary such as `{'title': '...', 'completed': True}` groups related information using keys.
+- `app.tasks` is a list of four task dictionaries.
+- `date.today()` obtains the current local date.
+- `strftime(...)` formats that date for display.
+- An f-string such as `f'{completedCount} of {taskCount}'` inserts values into text.
+- `304 * progress` makes the progress bar proportional to the fraction completed.
+- The conditional expression on line 45 chooses a text color based on completion.
+- `app.isCollapsed` is intentionally unused until collapse interaction is implemented.
+
+## Running the program
+
+From the project directory, run:
+
+```bash
+python3 main.py
+```
+
+A 360 × 480 CMU Graphics window should open.
+
+## Three simple tests
+
+1. Confirm that the date matches today and that all content fits inside the rounded widget.
+2. Click Refresh and Collapse. Nothing should happen yet because they are visual placeholders.
+3. Temporarily change a third task’s `completed` value to `True`. The label should show `3 of 4 completed`, and the blue bar should fill 75%. Undo the change afterward if you want to preserve the sample.
+
+## Documentation suggestions
+
+I did not edit your documentation because those files already contain uncommitted work.
+
+For `citations`, append:
+
+```text
+###############################################
+Source: OpenAI Codex
+Description: I used Codex to implement the initial static CMU Graphics interface in main.py. Codex helped organize the program into MVC-style application state and short drawing functions for the header, sample tasks, progress bar, event card, and placeholder buttons.
+###############################################
+```
+
+For `ai_prompts`, preserve this request and response exactly. Since `prompt2` is currently blank, you can use it for the preceding UI-planning exchange and create `prompt3` for this implementation exchange.
+
+For the open November 21 `time_log` entry, an accurate description would be:
+
+```text
+Description: Planned and implemented the initial static CMU Graphics productivity widget interface.
+```
+
+Only enter the actual end time and duration when your work session ends.
+
+

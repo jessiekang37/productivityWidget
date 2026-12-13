@@ -1,0 +1,88 @@
+Prompt to Codex:
+
+Can you provide me a short testing list to ensure main.py is connected to notion_service.py and works as intended?
+
+
+Response:
+The service is structurally connected:
+
+```text
+main.py imports loadTodaysToDoData
+→ onAppStart calls loadTasksFromNotion
+→ service returns [title, checked] pairs
+→ helper creates Task objects
+→ objects enter app.tasks
+```
+
+However, the saved file is not runnable yet. Line 342 still contains:
+
+```python
+if areAllTasksCompleted(app.tasks):s
+```
+
+Remove the final `s`:
+
+```python
+if areAllTasksCompleted(app.tasks):
+```
+
+Also recommended:
+
+- Remove the now-unnecessary empty-title loop at lines 54–56.
+- Add an unconditional `return` after handling the collapsed state so hidden checkboxes cannot receive clicks.
+
+### Short testing list
+
+1. **Syntax**
+
+```bash
+python3 -m py_compile main.py notion_service.py
+```
+
+No output means success.
+
+2. **Successful Notion load**
+
+Run from the terminal containing your environment variables:
+
+```bash
+SSL_CERT_FILE=/private/etc/ssl/cert.pem python3 main.py
+```
+
+Confirm today’s real titles, checkbox states, count, and progress appear.
+
+3. **Checkbox interaction**
+
+Click a checkbox and confirm:
+
+- Its appearance changes.
+- Progress changes.
+- Completed tasks move below incomplete tasks.
+
+This remains local—it does not update Notion yet.
+
+4. **Valid empty day**
+
+Use a day with no Notion tasks. Confirm the expanded widget shows “All caught up!” while the Calendar section remains visible.
+
+5. **Missing token**
+
+Run without the token for only that command:
+
+```bash
+env -u NOTION_TOKEN SSL_CERT_FILE=/private/etc/ssl/cert.pem python3 main.py
+```
+
+Confirm the collapsed error view appears and the terminal reports the missing variable.
+
+6. **Notion error**
+
+Temporarily supply an invalid source ID:
+
+```bash
+NOTION_DATA_SOURCE_ID='invalid' SSL_CERT_FILE=/private/etc/ssl/cert.pem python3 main.py
+```
+
+Confirm the collapsed error view appears without sample tasks.
+
+I did not modify any files.

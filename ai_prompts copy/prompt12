@@ -1,0 +1,155 @@
+Prompt to Codex:
+
+Here is how I want onAppStart to handle the following features:
+
+- network or notion errors: display collapse view that says "Uh oh - something went wrong!"
+- valid empty task list - show it, no problem since eventually we will try to see if we can have a two-way edit 
+- whether sample tasks remian as a temporary fallback - no - error message should display 
+
+What are your suggestions on how to implement handling for the above? Additionally, what's your suggestion for handling:
+
+- missing envrionemtn variables
+
+
+
+Response:
+
+I recommend distinguishing a valid empty list from a loading failure with one new Model Boolean:
+
+```python
+app.hasLoadError = False
+```
+
+An empty list cannot represent an error because `[]` is also a valid result meaning “today has no tasks.”
+
+| Situation | `app.tasks` | `app.hasLoadError` | `app.isCollapsed` |
+|---|---:|---:|---:|
+| Tasks loaded | Task objects | `False` | `False` |
+| Valid empty day | `[]` | `False` | `False` |
+| Network/Notion error | `[]` | `True` | `True` |
+| Missing environment variable | `[]` | `True` | `True` |
+
+## Recommended loading helper
+
+Keep `onAppStart` short by adding a helper such as:
+
+```python
+loadTasksFromNotion(app)
+```
+
+Conceptually, it would:
+
+```text
+clear the previous error state
+start with app.tasks = []
+
+read the token and data-source ID
+
+if either is missing:
+    record an error
+    collapse the widget
+    print a safe technical explanation
+    return
+
+try:
+    request today's title/checked pairs
+    convert every pair into a Task object
+    store the objects in app.tasks
+
+if an HTTP or network error occurs:
+    keep app.tasks empty
+    record an error
+    collapse the widget
+```
+
+This helper can eventually be reused by the Refresh button.
+
+## Collapsed View behavior
+
+Give an error message priority in `drawCollapsedView`:
+
+```text
+if there is a loading error:
+    message = "Uh oh - something went wrong!"
+else if all tasks are completed:
+    message = "All caught up!"
+else:
+    message = "View Today"
+```
+
+This avoids displaying “All caught up!” when the list is empty because loading failed.
+
+I also recommend preventing the error text from expanding the widget:
+
+```text
+if collapsed message is clicked:
+    only expand when there is no loading error
+```
+
+Later, the error view could include a Retry link, but that does not need to be part of this stage.
+
+## Valid empty task list
+
+A successful return of:
+
+```python
+[]
+```
+
+should produce:
+
+```python
+app.tasks = []
+app.hasLoadError = False
+app.isCollapsed = False
+```
+
+Your expanded View already handles an empty list and displays “All caught up!” The Calendar section will remain visible.
+
+No sample tasks should be inserted.
+
+## Missing environment variables
+
+Treat missing variables as a configuration error:
+
+```python
+notionToken = os.environ.get('NOTION_TOKEN')
+dataSourceId = os.environ.get('NOTION_DATA_SOURCE_ID')
+```
+
+If either is `None`:
+
+- Display the same collapsed error message.
+- Keep `app.tasks` empty.
+- Print a more specific terminal message, such as:
+
+```text
+Missing NOTION_TOKEN or NOTION_DATA_SOURCE_ID.
+```
+
+The terminal message helps you debug, while the widget remains polished. Never print the actual token.
+
+A missing variable should not be treated as “no tasks,” because no request was successfully completed.
+
+## Specific errors to catch
+
+I recommend catching only the expected API categories:
+
+- `urllib.error.HTTPError`: Notion returned a 4xx or 5xx response.
+- `urllib.error.URLError`: connection, DNS, or SSL problem.
+
+Avoid a broad `except Exception` because it could hide ordinary programming mistakes.
+
+Because the network call happens during `onAppStart`, I also recommend adding a reasonable timeout to the service requests later. That prevents the application from waiting indefinitely without requiring threads or asynchronous programming.
+
+## Implementation order
+
+1. Import `os`, `urllib.error`, and `loadTodaysToDoData` in `main.py`.
+2. Add `app.hasLoadError`.
+3. Add `loadTasksFromNotion(app)`.
+4. Replace sample tasks with the service result.
+5. Update only the message selection in `drawCollapsedView`.
+6. Prevent error-message clicks from expanding.
+7. Test successful tasks, valid empty tasks, missing variables, and network failure.
+
+This preserves your `Task` class, drawing layout, and checkbox behavior. No files have been modified yet.

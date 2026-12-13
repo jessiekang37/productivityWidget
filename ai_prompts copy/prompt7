@@ -1,0 +1,179 @@
+Prompt to Codex:
+
+How about instead we have this:
+
+if the user clicks the collapse button, it will change SCENES to the smaller widget (or if not feasible, it will change to just a blank widget maybe? but if not feasible, let's scrap the idea of collapsable widget)
+
+Once in the collapse scene/state, there should be two possible states: if tasks are all done, it should say "All Caught Up". If not, it should say "View Today". By clicking on the blue text, it will change scenes back to the large widget.
+
+Give me your recommendations on how to approach this 
+
+Response:
+
+This is feasible, and you already have the right Model variable:
+
+```python
+app.isCollapsed = False
+```
+
+I recommend using one Boolean state instead of CMU Graphics “screens.” It is simpler and preserves all task data while changing only what the View draws.
+
+## Recommended MVC flow
+
+```text
+app.isCollapsed = False → draw expanded widget
+app.isCollapsed = True  → draw collapsed widget
+```
+
+`app.tasks` remains unchanged, so collapsing does not lose task state, ordering, or progress.
+
+## 1. Create one completion helper
+
+Your current `allCompleted` variable is local to `drawProgressBar`. The collapsed View cannot access it.
+
+Create a reusable helper conceptually like:
+
+```python
+def areAllTasksCompleted(tasks):
+    if len(tasks) == 0:
+        return True
+
+    for task in tasks:
+        if not task.isCompleted:
+            return False
+
+    return True
+```
+
+An empty task list counts as “All Caught Up!”
+
+The collapsed View can then choose:
+
+```python
+if areAllTasksCompleted(app.tasks):
+    message = 'All Caught Up!'
+else:
+    message = 'View Today'
+```
+
+## 2. Add a collapsed drawing function
+
+Create a separate View helper:
+
+```text
+FUNCTION drawCollapsedWidget(app):
+
+    DRAW the compact background
+    DRAW the rounded white card
+    DRAW app.today
+     
+    IF all tasks are complete:
+        message = "All Caught Up!"
+    ELSE:
+        message = "View Today"
+
+    DRAW message in blue
+```
+
+This function should not draw tasks, progress, calendar events, Refresh, or Collapse.
+
+## 3. Branch inside `redrawAll`
+
+The main View becomes:
+
+```text
+FUNCTION redrawAll(app):
+
+    IF app.isCollapsed:
+        drawCollapsedWidget(app)
+
+    ELSE:
+        draw expanded background
+        draw header
+        draw task section
+        draw calendar section
+```
+
+Python-shaped structure:
+
+```python
+def redrawAll(app):
+    if app.isCollapsed:
+        drawCollapsedWidget(app)
+    else:
+        drawRect(...)
+        drawRoundedRect(...)
+        drawHeader(app)
+        drawTaskSection(app)
+        drawEventSection(app)
+```
+
+## 4. Controller behavior
+
+Handle the scene controls before checkbox clicks.
+
+Pseudocode:
+
+```text
+FUNCTION onMousePress(app, mouseX, mouseY):
+
+    IF app is collapsed:
+        IF user clicked the blue message:
+            set app.isCollapsed to False
+            restore expanded height
+        RETURN
+
+    ELSE:
+        IF user clicked Collapse:
+            set app.isCollapsed to True
+            set compact height
+            RETURN
+
+        handle task checkbox clicks
+```
+
+The `return` after collapsed-state handling is important. It prevents invisible expanded checkboxes from responding while the compact View is shown.
+
+Use a simple rectangular hitbox around the blue text. You do not need to measure the exact text width.
+
+## 5. Can the window actually resize?
+
+Yes. I checked your installed CMU Graphics version: `app.width` and `app.height` can be changed, and changing them updates the window size.
+
+For example, conceptually:
+
+```python
+EXPANDED_HEIGHT = 480
+COLLAPSED_HEIGHT = 150
+```
+
+When collapsing:
+
+```python
+app.isCollapsed = True
+app.height = COLLAPSED_HEIGHT
+```
+
+When expanding:
+
+```python
+app.isCollapsed = False
+app.height = EXPANDED_HEIGHT
+```
+
+Keep the width at `360`.
+
+I recommend testing the state change with the fixed 360 × 480 window first. Once drawing and clicking work, add dynamic height as the final small step. If window resizing behaves inconsistently on another machine, the fallback is simple: keep the 360 × 480 canvas and draw the compact card at the top with blank space below. You do not need to scrap the feature.
+
+## Suggested implementation order
+
+1. Add `areAllTasksCompleted`.
+2. Add `drawCollapsedWidget`.
+3. Update `redrawAll` to choose a View based on `app.isCollapsed`.
+4. Temporarily start with `app.isCollapsed = True` to test the appearance.
+5. Add Collapse-button click detection.
+6. Add blue-message click detection to expand.
+7. Add `app.height` changes only after everything else works.
+
+This design is straightforward, uses only the existing Model and basic conditionals, and matches your Figma states closely. No files were modified.
+

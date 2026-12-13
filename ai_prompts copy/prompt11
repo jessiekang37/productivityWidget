@@ -1,0 +1,262 @@
+Prompt to Codex:
+
+I'm ready to connect my working Notion API test to the Task Model in my 15-112 CMU Graphics productivity widget.
+
+Current state:
+- notion_test.py successfully retrieves today's Notion tasks and their completion statuses.
+- main.py contains my Task class, including __init__, __repr__, and toggleCompleted.
+- app.tasks currently contains sample Task objects.
+- My View and Controller already display and interact with these Task objects correctly.
+
+Goal:
+Create notion_service.py to reuse my working Notion retrieval logic and convert the results into Task objects.
+
+Please first inspect notion_test.py, main.py, and AGENTS.md.
+
+Before editing:
+1. Explain how notion_test.py currently retrieves and represents tasks.
+2. Identify the exact data structure it returns.
+3. Explain how those values map to my existing Task class attributes.
+4. Propose the simplest function interface for notion_service.py.
+5. Explain how to avoid circular imports between main.py and notion_service.py.
+6. Identify which parts of the existing API code can be reused without modification.
+
+Implementation requirements:
+- Create notion_service.py to contain the reusable Notion API logic.
+- Preserve the working retrieval and filtering behavior from notion_test.py.
+- Return task data in a simple format that my existing Task class can consume.
+- Prefer returning simple task data from notion_service.py and creating Task objects in main.py, unless there's a compelling reason to do otherwise.
+- Do not duplicate unnecessary API logic.
+- Do not introduce new libraries or advanced Python concepts.
+- Keep authentication credentials private and excluded from Git.
+- Do not change my Task class unless absolutely necessary.
+- Do not modify the existing UI drawing or mouse interaction logic.
+- Keep notion_test.py intact for reference.
+
+For this first stage, do NOT replace app.tasks or connect the service to the graphical application yet.
+
+After implementation:
+- Explain every new function.
+- Show how the returned data maps to Task objects.
+- Explain how to test notion_service.py independently.
+- Identify any code that should be cited or potentially declared exempt under 15-112 rules.
+
+Wait for my approval before modifying files.
+
+Do not commit or push to GitHub.
+
+
+Response:
+
+I inspected [`notion_test.py`](/Users/jessiekang/Desktop/15-112/jessieka-15-112-f26-term-project/notion_test.py), [`main.py`](/Users/jessiekang/Desktop/15-112/jessieka-15-112-f26-term-project/main.py), and [`AGENTS.md`](/Users/jessiekang/Desktop/15-112/jessieka-15-112-f26-term-project/AGENTS.md). No files were modified.
+
+## 1. Current retrieval process
+
+`notion_test.py` currently follows this sequence:
+
+```text
+queryDataSource
+→ findWeeklyPage
+→ retrieveBlockChildren
+→ getToDosForDay
+→ return title/checked pairs
+```
+
+`loadTodaysToDoData` coordinates those helpers:
+
+1. Queries the weekly gallery.
+2. Calculates the current Monday.
+3. Finds the page whose `Week Start` matches that Monday.
+4. Retrieves the page’s paragraph and to-do blocks.
+5. Determines today’s weekday.
+6. Associates to-do blocks with weekday paragraphs.
+7. Returns only today’s tasks.
+
+If there is no matching weekly page or page ID, it safely returns an empty list.
+
+## 2. Exact returned structure
+
+The return value is a list of two-item lists:
+
+```python
+[
+    ['Finish term project', False],
+    ['Review presentation', True]
+]
+```
+
+Each inner list contains:
+
+```python
+[title, checked]
+```
+
+The types are:
+
+```text
+title   → string
+checked → Boolean
+```
+
+No tasks produces:
+
+```python
+[]
+```
+
+## 3. Mapping to `Task`
+
+Your constructor is:
+
+```python
+Task(title, isCompleted)
+```
+
+The mapping is direct:
+
+```text
+item[0] → Task.title
+item[1] → Task.isCompleted
+```
+
+Later, `main.py` can perform:
+
+```python
+tasks = []
+
+for item in taskData:
+    title = item[0]
+    checked = item[1]
+    tasks.append(Task(title, checked))
+```
+
+The `Task` class does not need to change.
+
+## 4. Simplest service interface
+
+I recommend one public function:
+
+```python
+loadTodaysToDoData(notionToken, dataSourceId)
+```
+
+Input:
+
+- The integration token
+- The Notion data-source ID
+
+Output:
+
+```python
+[[title, checked], ...]
+```
+
+The service should not:
+
+- Import CMU Graphics
+- Know about `app`
+- Construct `Task` objects
+- Read or draw the interface
+- Handle mouse interaction
+- Contain the token directly
+
+This preserves a clean boundary:
+
+```text
+notion_service.py → simple lists → main.py → Task objects
+```
+
+## 5. Avoiding circular imports
+
+Imports should move in only one direction:
+
+```text
+main.py
+   ├── defines Task
+   └── imports loadTodaysToDoData from notion_service
+
+notion_service.py
+   └── never imports main.py
+```
+
+If `notion_service.py` imported `Task` from `main.py`, Python would also execute `main.py`, including `runApp()`. That could launch CMU Graphics while trying to retrieve data and create an import cycle.
+
+Returning plain lists avoids this entirely.
+
+## 6. Code to reuse
+
+The production service needs these existing functions without behavioral changes:
+
+- `queryDataSource`
+- `findWeeklyPage`
+- `retrieveBlockChildren`
+- `getCurrentWeekStart`
+- `getPlainText`
+- `getToDosForDay`
+- `loadTodaysToDoData`
+
+It also needs:
+
+```python
+NOTION_API_VERSION
+```
+
+and these standard-library imports:
+
+```python
+import json
+import urllib.request
+from datetime import date, timedelta
+```
+
+The service does not need:
+
+- `retrieveDatabase`
+- `retrieveDataSource`
+- Any `print...` debugging functions
+- `main()` from the test file
+- `os`, because the token and ID are passed as arguments
+- `Task`
+- CMU Graphics
+
+Because you requested that `notion_test.py` remain intact, the new service will contain only the tested production subset. The test file will remain as the complete learning/reference version.
+
+## Independent testing
+
+After creation, you can test the service without launching CMU Graphics:
+
+```bash
+SSL_CERT_FILE=/private/etc/ssl/cert.pem python3 -c "import os; from notion_service import loadTodaysToDoData; print(loadTodaysToDoData(os.environ.get('NOTION_TOKEN'), os.environ.get('NOTION_DATA_SOURCE_ID')))"
+```
+
+Expected output:
+
+```python
+[['Task one', False], ['Task two', True]]
+```
+
+For this first stage, I would create only `notion_service.py`. I would not touch `main.py`, `notion_test.py`, the `Task` class, drawing functions, or controller.
+
+## Citation or exemption notes
+
+Potential API-boilerplate exemptions:
+
+- Bearer authorization headers
+- `urllib.request.Request`
+- JSON encoding and decoding
+- HTTPS response bytes
+- Notion endpoint formats
+
+Code you should understand normally:
+
+- Loops and conditionals
+- Dictionaries and `.get()`
+- Lists containing `[title, checked]`
+- Weekday tracking
+- Current-Monday calculation
+- Returning `[]` when no page is found
+- Mapping returned values to `Task`
+
+One current limitation remains: pagination is not handled. For a compact weekly project database, preserving the tested behavior is reasonable for this stage.
+
+If you approve this exact boundary, I’ll create only `notion_service.py`, copy the seven production helpers, and run syntax/import checks without modifying or launching the graphical application.
