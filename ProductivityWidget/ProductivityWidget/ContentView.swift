@@ -9,10 +9,10 @@ import SwiftUI
 
 struct ContentView: View { //defines SwiftUI screen
     //mock tasks
-    @State private var tasks: [TaskItem] = [ //State makes it into using changable data
+    @State private var tasks: [TaskItem] = [ //State makes it into using changable data - it means that ContentView owns and manages the task array
         TaskItem(
             notionBlockID: "mock-1",
-            title: "Learn Swift models",
+            title: "Review the architecture plan and write detailed notes about the next migration phase",
             isCompleted: false,
             indentLevel: 0
         ),
@@ -80,41 +80,10 @@ struct ContentView: View { //defines SwiftUI screen
             Text("Today's tasks")
                 .font(.headline)
             
-            //Display the tasks - $creates bindings to each task where the button modifys the original task rather than a temp copy
-            ForEach($tasks) { $task in
-                Button{
-                    task.toggleCompleted() //action when clicked
-                }
+            //Display the tasks in scrollable view- $creates bindings to each task where the button modifys the original task rather than a temp copy - using TaskRowView, we will create that binding
+            TaskListView(tasks: $tasks)
+                .frame(maxHeight: 160)
                 
-                label: { //what the button looks like
-                    HStack(spacing: 10){
-                        Image(
-                            systemName: task.isCompleted
-                            ? "checkmark.circle.fill"
-                            : "circle"
-                        )
-                        .foregroundStyle(
-                            task.isCompleted ? .blue: .secondary
-                        )
-                        
-                        Text(task.title)
-                            .strikethrough(task.isCompleted)
-                            .foregroundStyle(
-                                task.isCompleted ? .secondary: .primary
-                            )
-                        
-                        Spacer()
-                    }
-                    
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(
-                    .leading,
-                    CGFloat(task.indentLevel) * 16
-                )
-                
-            }
             
             //Display tasks + progress
             VStack(alignment: .leading, spacing: 6){
@@ -135,35 +104,9 @@ struct ContentView: View { //defines SwiftUI screen
             Text("Upcoming event")
                 .font(.headline)
             
-            VStack(alignment: .leading, spacing: 8){
-                Text(nextEvent.title)
-                    .font(.headline)
-                
-                HStack(spacing: 4){
-                    Text(
-                        nextEvent.start,
-                        format: .dateTime.hour().minute()
-                    )
-                    
-                    if let eventEnd = nextEvent.end { //if there is an end time (so not all day)
-                        Text("-")
-                        
-                        Text(
-                            eventEnd,
-                            format: .dateTime.hour().minute()
-                        )
-                    }
-                }
-                
-                .font(.subheadline)
-            }
-            .padding(24) //adds space around edges of widget
-            .frame(maxWidth: .infinity, alignment: .leading) //expand as wide as the parent permites; keeps contents aligned to left instead of center
-            .foregroundStyle(.white) //makes card's foreground content white
-            .background(
-                .blue,
-                in: RoundedRectangle(cornerRadius: 14)
-            )
+            //using our view to display the next event
+            EventCardView(event: nextEvent)
+            
         }
         .padding(24)
         .frame(width:360, height: 480)
